@@ -151,12 +151,27 @@ function AllaPass({ askedProject }: { askedProject: string | null }) {
       p_pass: closing.id,
       p_hours: Number(hours.replace(",", ".")),
     });
-    setBusy(false);
     if (cErr) {
+      setBusy(false);
       setError(fel(cErr, "Passet kunde inte stängas. Kontakta administratören."));
       return;
     }
-    setNote(`Passet är stängt. ${hours} h är loggade på alla som stämplade in.`);
+    // Who the hours went to, asked AFTER the close: close_pass logs them on
+    // exactly the rows that clocked in and are still on the pass, and releases
+    // everyone else. Saying "loggade på alla som stämplade in" when nobody had
+    // read as hours being booked (waterboard QA, 2026-11-28).
+    const { count } = await getSupabase()
+      .from("tilldelning")
+      .select("id", { count: "exact", head: true })
+      .eq("pass_id", closing.id)
+      .not("clock_in", "is", null)
+      .is("released_at", null);
+    setBusy(false);
+    setNote(
+      count && count > 0
+        ? `Passet är stängt. ${hours} h är loggade på ${count === 1 ? "den som" : `de ${count} som`} stämplade in.`
+        : "Passet är stängt. Ingen hade stämplat in, så inga timmar loggades.",
+    );
     setClosing(null);
     setReload((r) => r + 1);
   }
