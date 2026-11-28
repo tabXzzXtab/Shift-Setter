@@ -822,6 +822,13 @@ const CONTROLS = [
              "where t2.worker_id = w.id and t2.work_date = 'epoch'::date"),
    "AVBOKA.busy_forval_not_offered"],
 
+  ["a replacement comes from the pass's own company",
+   // INVARIANT 12. The function is SECURITY DEFINER, so this condition is the
+   // only thing between the popup and every company's förval (QA 2026-11-28).
+   perturbIn("public.avboka_pass(uuid)",
+             "and w.tenant_id = v_pass.tenant_id", ""),
+   "AVBOKA.other_tenants_forval_not_offered"],
+
   ["taking someone off is the project's leader's to do",
    perturbIn("public.avboka_pass(uuid)",
              "if not app.leads_project(v_pass.project_id) then", "if false then"),

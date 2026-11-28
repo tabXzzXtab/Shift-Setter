@@ -2286,6 +2286,25 @@ values
   ((select id from wid where k = 'w2'), app.stockholm_today() + 3,  true),
   ((select id from wid where k = 'w3'), app.stockholm_today() + 30, true);
 
+-- A worker in ANOTHER company (Suite Klient AB, above), free on the same day.
+-- avboka_pass is SECURITY DEFINER, so RLS cannot hide them: only the
+-- function's own tenant condition can (QA 2026-11-28, invariant 12).
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at,
+                        raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000000',
+        '77777777-7777-7777-7777-77777777777c', 'authenticated', 'authenticated',
+        'avboka-utomstaende@suite.test', '', now(), now(), now(), '{}'::jsonb, '{}'::jsonb);
+insert into public.account (id, role, active, tenant_id)
+values ('77777777-7777-7777-7777-77777777777c', 'arbetare', true,
+        '77777777-7777-7777-7777-777777777777');
+insert into public.worker (id, account_id, name, email, tenant_id)
+values ('77777777-7777-7777-7777-77777777777d', '77777777-7777-7777-7777-77777777777c',
+        'Utomstående', 'avboka-utomstaende@suite.test', '77777777-7777-7777-7777-777777777777');
+insert into public.forval (worker_id, work_date, can_work, tenant_id)
+values ('77777777-7777-7777-7777-77777777777d', app.stockholm_today() + 30, true,
+        '77777777-7777-7777-7777-777777777777');
+
 set local role authenticated;
 
 -- A leader on another project cannot take someone off this one.
@@ -2318,6 +2337,16 @@ select pg_temp.ok(
    from public.avboka_pass('dddddddd-0000-0000-0000-00000000000a') g),
   'AVBOKA.busy_forval_not_offered',
   'someone already working that day is not a replacement, however they marked it');
+
+-- Another company's worker, free and willing on the same day, is not offered.
+-- AVBOKA.popup_lists_free_forval above is the other half: this company's own
+-- free worker still is, so the filter is not simply refusing everyone.
+select pg_temp.ok(
+  (select not ((g->'replacements') @> jsonb_build_array(
+                 jsonb_build_object('worker_id', '77777777-7777-7777-7777-77777777777d'::uuid)))
+   from public.avboka_pass('dddddddd-0000-0000-0000-00000000000a') g),
+  'AVBOKA.other_tenants_forval_not_offered',
+  'a replacement comes from the pass''s own company, never another one (invariant 12)');
 
 reset role;
 

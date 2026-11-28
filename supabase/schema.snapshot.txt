@@ -107,6 +107,7 @@ column my_offer.project_name text
 column my_offer.site_address text
 column my_offer.start_time time without time zone
 column my_offer.work_date date
+column my_shift.cancelled_at timestamp with time zone
 column my_shift.clock_in timestamp with time zone
 column my_shift.clock_out timestamp with time zone
 column my_shift.confirmed_hours numeric
@@ -275,6 +276,7 @@ column tenant_branding.phone text
 column tenant_branding.tenant_id uuid NOT NULL DEFAULT app.current_tenant_id()
 column tenant_branding.updated_at timestamp with time zone NOT NULL DEFAULT now()
 column tenant_branding.updated_by uuid DEFAULT auth.uid()
+column tilldelning.cancelled_at timestamp with time zone
 column tilldelning.clock_in timestamp with time zone
 column tilldelning.clock_in_original timestamp with time zone
 column tilldelning.clock_out timestamp with time zone
@@ -784,9 +786,10 @@ func   public.analytics_screen_times(p_from timestamp with time zone, p_to times
 func   public.analytics_taps(p_screen text, p_role app_role, p_from timestamp with time zone, p_to timestamp with time zone, p_tenant uuid) md5=ecad6cf81da9a2027829bb00dad64f59
 func   public.approve_day(p_project uuid, p_work_date date, p_text text, p_rows jsonb) md5=14ef16d933b5962d1b89c79d5f42c018
 func   public.assign_snabb(p_pass uuid, p_worker uuid) md5=bbeabc4cd865bb365369a4e3246d2e41
-func   public.avboka_pass(p_tilldelning uuid) md5=ffb6a4d4af49a19225ffad911665abc9
+func   public.avboka_pass(p_tilldelning uuid) md5=5599603d266368d05ab2eecdc05ecf1e
 func   public.batch_shortfall(p_dates date[], p_slots_per_day integer) md5=8dd3975240b28be0721227084e229bc2
 func   public.bristsurvey_gaps(p_project uuid, p_from date, p_to date) md5=59186ee921179ad726bc7f74aa7a5aee
+func   public.cancel_shift(p_tilldelning uuid) md5=11043145e16f8876ac5e061c32f54d7b
 func   public.cash_dist(money, money) md5=1acd79b2b4b9df652d58d90e72f05a29
 func   public.clock_in(p_tilldelning uuid) md5=58ff35586a320cb62d4d2ac6d033ddcc
 func   public.clock_out(p_tilldelning uuid) md5=bd124c71728c4420e883dfda500b8ad0
@@ -1008,6 +1011,7 @@ func   public.time_dist(time without time zone, time without time zone) md5=570a
 func   public.transfer_confirmation(p_pass uuid, p_to_worker uuid) md5=546a0ce79eb607c83cc73e565e030340
 func   public.ts_dist(timestamp without time zone, timestamp without time zone) md5=cd9d836b7dd414c3713096792f16bf8d
 func   public.tstz_dist(timestamp with time zone, timestamp with time zone) md5=d9abd396677b459458fae044fa46f4b1
+func   public.uncancel_shift(p_tilldelning uuid) md5=0684e97c927d9e20a9feb0a0d4563fbe
 grant  DELETE on account to authenticated
 grant  DELETE on account_directory to authenticated
 grant  DELETE on arbetsdagbok to authenticated
@@ -1271,7 +1275,7 @@ view   public.cancelled_day security_invoker=false md5=19707702cb64f30f9e893a350
 view   public.day_history security_invoker=false md5=3060a8e61c0ffcbe837f8b688891d1fd
 view   public.my_notification security_invoker=false md5=8845bef1e024525eb6ea9ebb83712ffe
 view   public.my_offer security_invoker=false md5=9f934026a994b99897c1f299f5e22c01
-view   public.my_shift security_invoker=false md5=bed959a77884b7b8c9e641cdac4779d3
+view   public.my_shift security_invoker=false md5=995ceb372ba1dc332967a5cb9353a477
 view   public.open_pass security_invoker=false md5=af584052dfd1a14f70d18749ae0e4fee
 view   public.project_hours security_invoker=false md5=9d8c9d237f12fc17116d5ccd39543c37
 view   public.worker_roster security_invoker=false md5=a717a3cc83c903a02cdee02ae2d8b075
@@ -1346,9 +1350,10 @@ funcdef public.analytics_screen_times(p_from timestamp with time zone, p_to time
 funcdef public.analytics_taps(p_screen text, p_role app_role, p_from timestamp with time zone, p_to timestamp with time zone, p_tenant uuid) security=definer volatile=stable config=search_path="" returns=TABLE(x_bin integer, y_bin integer, taps bigint) md5=e2ea72c1a88adc44ca112b309aefc10f
 funcdef public.approve_day(p_project uuid, p_work_date date, p_text text, p_rows jsonb) security=invoker volatile=volatile config=search_path="" returns=void md5=8faa80af66b6bddf99782034be0990e3
 funcdef public.assign_snabb(p_pass uuid, p_worker uuid) security=definer volatile=volatile config=search_path="" returns=uuid md5=fc5556aae090a31f3d0b9bf323561e46
-funcdef public.avboka_pass(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=jsonb md5=6c58a11a9b58bb0decd6298652bf51a2
+funcdef public.avboka_pass(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=jsonb md5=d4c07d0ad94a8146d1addd4b648f3d85
 funcdef public.batch_shortfall(p_dates date[], p_slots_per_day integer) security=definer volatile=stable config=search_path="" returns=TABLE(work_date date, available integer, slots integer, short integer) md5=73ee124b7fcc25205452dc0ed243e08a
 funcdef public.bristsurvey_gaps(p_project uuid, p_from date, p_to date) security=definer volatile=stable config=search_path="" returns=jsonb md5=3404ce3ba2609bd144a3c47ce9384735
+funcdef public.cancel_shift(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=void md5=6f1b1eff18250f72718c495f7d5172e9
 funcdef public.cash_dist(money, money) security=invoker volatile=immutable config=- returns=money md5=0174d3d6a80cb459b81f8ccf73bdc736
 funcdef public.clock_in(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=timestamp with time zone md5=631c7404a76711a706ed526566261b5b
 funcdef public.clock_out(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=timestamp with time zone md5=e8efdfc4e8944e07417893b32cfb2883
@@ -1570,6 +1575,7 @@ funcdef public.time_dist(time without time zone, time without time zone) securit
 funcdef public.transfer_confirmation(p_pass uuid, p_to_worker uuid) security=definer volatile=volatile config=search_path="" returns=void md5=aee3b36db1910501a7f40908ffc10b36
 funcdef public.ts_dist(timestamp without time zone, timestamp without time zone) security=invoker volatile=immutable config=- returns=interval md5=08531fe18b363d069feec1bdfcd04b64
 funcdef public.tstz_dist(timestamp with time zone, timestamp with time zone) security=invoker volatile=immutable config=- returns=interval md5=5c617ffed7741ec780071a5bf792097f
+funcdef public.uncancel_shift(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=void md5=cc95103a3cfe8d75a55f9397a504f815
 grantfn app.confirms_project(p_project uuid, p_work_date date) EXECUTE=PUBLIC,authenticated
 grantfn app.created_project(p_project uuid) EXECUTE=PUBLIC,authenticated
 grantfn app.current_role() EXECUTE=authenticated
@@ -1644,6 +1650,7 @@ grantfn public.assign_snabb(p_pass uuid, p_worker uuid) EXECUTE=PUBLIC,authentic
 grantfn public.avboka_pass(p_tilldelning uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.batch_shortfall(p_dates date[], p_slots_per_day integer) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.bristsurvey_gaps(p_project uuid, p_from date, p_to date) EXECUTE=PUBLIC,anon,authenticated,service_role
+grantfn public.cancel_shift(p_tilldelning uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.cash_dist(money, money) EXECUTE=PUBLIC,anon,authenticated,postgres,service_role
 grantfn public.clock_in(p_tilldelning uuid) EXECUTE=PUBLIC,authenticated,service_role
 grantfn public.clock_out(p_tilldelning uuid) EXECUTE=PUBLIC,authenticated,service_role
@@ -1865,3 +1872,4 @@ grantfn public.time_dist(time without time zone, time without time zone) EXECUTE
 grantfn public.transfer_confirmation(p_pass uuid, p_to_worker uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.ts_dist(timestamp without time zone, timestamp without time zone) EXECUTE=PUBLIC,anon,authenticated,postgres,service_role
 grantfn public.tstz_dist(timestamp with time zone, timestamp with time zone) EXECUTE=PUBLIC,anon,authenticated,postgres,service_role
+grantfn public.uncancel_shift(p_tilldelning uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
