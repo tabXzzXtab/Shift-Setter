@@ -221,6 +221,59 @@ export type Database = {
           },
         ]
       }
+      bolag_settings: {
+        Row: {
+          default_workers: number | null
+          preset_1: number
+          preset_2: number
+          preset_3: number
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+          workers_1: number
+          workers_2: number
+          workers_3: number
+          workers_4: number
+          workers_5: number
+        }
+        Insert: {
+          default_workers?: number | null
+          preset_1?: number
+          preset_2?: number
+          preset_3?: number
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          workers_1?: number
+          workers_2?: number
+          workers_3?: number
+          workers_4?: number
+          workers_5?: number
+        }
+        Update: {
+          default_workers?: number | null
+          preset_1?: number
+          preset_2?: number
+          preset_3?: number
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          workers_1?: number
+          workers_2?: number
+          workers_3?: number
+          workers_4?: number
+          workers_5?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bolag_settings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenant"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clock_edit: {
         Row: {
           edited_at: string

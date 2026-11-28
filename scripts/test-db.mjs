@@ -829,6 +829,18 @@ const CONTROLS = [
              "and w.tenant_id = v_pass.tenant_id", ""),
    "AVBOKA.other_tenants_forval_not_offered"],
 
+  // ---- BOLAG SETTINGS (20261128190000) -------------------------------------
+  ["a company's settings are not another company's to read",
+   "drop policy bolag_settings_select on public.bolag_settings;" +
+   "create policy bolag_settings_select on public.bolag_settings for select to authenticated using (true);",
+   "BOLAG.other_company_cannot_read"],
+
+  ["only an admin writes the company's settings",
+   "drop policy bolag_settings_update on public.bolag_settings;" +
+   "create policy bolag_settings_update on public.bolag_settings for update to authenticated" +
+   " using (app.in_tenant(tenant_id)) with check (app.in_tenant(tenant_id));",
+   "BOLAG.only_admin_writes"],
+
   ["taking someone off is the project's leader's to do",
    perturbIn("public.avboka_pass(uuid)",
              "if not app.leads_project(v_pass.project_id) then", "if false then"),

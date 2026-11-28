@@ -1,114 +1,80 @@
 /**
- * Lunch/Rast preset values per bolag.
+ * Inställningar's company-wide values: the three Lunch/Rast presets, the five
+ * counts under Skiftfabrik's "Hur många arbetare?", and which of them is
+ * pre-selected.
  *
- * STORAGE: localStorage, keyed by tenant_id ("lunch_presets:<uuid>").
- * Per-bolag semantics hold on a single device; a future bolag_settings table
- * migration (supabase/migrations/20261112120000_bolag_settings.sql) is
- * the right long-term home once the network allows applying it.
+ * STORAGE: public.bolag_settings, one row per company (20261128190000).
+ * Everyone in the company reads it, only an admin writes it, and RLS keeps
+ * each company to its own row. No row means the defaults below.
  *
- * Values are minutes (1–240). Three presets: defaults 15, 30, 45.
+ * These used to live in localStorage, so "Värdena gäller för hela bolaget" was
+ * only true on one browser (waterboard QA, 2026-11-28). Old localStorage values
+ * are ignored, not migrated: the database row is the only source.
  */
+import { getSupabase } from "@/lib/supabase/client";
+import { fel } from "@/lib/fel";
 
+/** Break minutes, 1–240. */
 export type Presets = [number, number, number];
 export const DEFAULT_PRESETS: Presets = [15, 30, 45];
 
-function valid(p: unknown): p is Presets {
-  return (
-    Array.isArray(p) &&
-    p.length === 3 &&
-    p.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 240)
-  );
-}
-
-export function loadPresets(tenantId: string): Presets {
-  try {
-    const raw = localStorage.getItem(`lunch_presets:${tenantId}`);
-    if (raw) {
-      const p: unknown = JSON.parse(raw);
-      if (valid(p)) return p;
-    }
-  } catch {
-    // localStorage unavailable or corrupt — fall through to defaults.
-  }
-  return [...DEFAULT_PRESETS];
-}
-
-export function savePresets(tenantId: string, presets: Presets): void {
-  try {
-    localStorage.setItem(`lunch_presets:${tenantId}`, JSON.stringify(presets));
-  } catch {
-    // localStorage unavailable — a silent no-op is acceptable.
-  }
-}
-
-/**
- * "Antal arbetare" -- the five counts Skiftfabrik's "Hur många arbetare?" offers,
- * set per bolag in Inställningar like the break presets. Whole numbers
- * 1–MAX_WORKERS, distinct, kept in ascending order. Defaults 1–5.
- */
+/** Worker counts, whole numbers 1–MAX_WORKERS, distinct and ascending. */
 export type WorkerOptions = [number, number, number, number, number];
 export const DEFAULT_WORKER_OPTIONS: WorkerOptions = [1, 2, 3, 4, 5];
 /** One card per worker per day is drawn, so the ceiling is what a phone can scroll. */
 export const MAX_WORKERS = 30;
 
-function validOptions(p: unknown): p is WorkerOptions {
-  return (
-    Array.isArray(p) &&
-    p.length === 5 &&
-    p.every((n) => Number.isInteger(n) && n >= 1 && n <= MAX_WORKERS) &&
-    new Set(p).size === 5
-  );
-}
+export type CompanySettings = {
+  presets: Presets;
+  workerOptions: WorkerOptions;
+  /** One of workerOptions, or null when nobody has chosen one. */
+  defaultWorkers: number | null;
+};
 
-export function loadWorkerOptions(tenantId: string): WorkerOptions {
-  try {
-    const raw = localStorage.getItem(`worker_options:${tenantId}`);
-    if (raw) {
-      const p: unknown = JSON.parse(raw);
-      if (validOptions(p)) return [...p].sort((a, b) => a - b) as WorkerOptions;
-    }
-  } catch {
-    // localStorage unavailable or corrupt — fall through to defaults.
-  }
-  return [...DEFAULT_WORKER_OPTIONS];
-}
+export const DEFAULT_SETTINGS: CompanySettings = {
+  presets: [...DEFAULT_PRESETS],
+  workerOptions: [...DEFAULT_WORKER_OPTIONS],
+  defaultWorkers: null,
+};
 
-export function saveWorkerOptions(tenantId: string, options: WorkerOptions): void {
-  try {
-    localStorage.setItem(`worker_options:${tenantId}`, JSON.stringify(options));
-  } catch {
-    // localStorage unavailable — a silent no-op is acceptable.
-  }
+/** The caller's company's row, or the defaults when there is none or it cannot be read. */
+export async function loadCompanySettings(): Promise<CompanySettings> {
+  const { data } = await getSupabase()
+    .from("bolag_settings")
+    .select("preset_1, preset_2, preset_3, workers_1, workers_2, workers_3, workers_4, workers_5, default_workers")
+    .maybeSingle();
+  if (!data) return { ...DEFAULT_SETTINGS, presets: [...DEFAULT_PRESETS], workerOptions: [...DEFAULT_WORKER_OPTIONS] };
+  return {
+    presets: [data.preset_1, data.preset_2, data.preset_3],
+    workerOptions: [data.workers_1, data.workers_2, data.workers_3, data.workers_4, data.workers_5],
+    defaultWorkers: data.default_workers,
+  };
 }
 
 /**
- * "Standard antal arbetare" -- the worker count Skiftfabrik starts on, one of
- * the five options above. Same storage and same per-bolag caveat as the
- * presets. null means nobody has chosen one, and Skiftfabrik then starts with
- * none selected.
+ * Write some of the row. The company is never sent: tenant_id defaults to the
+ * caller's company in the database, and RLS refuses anyone who is not its
+ * admin. Returns a Swedish error, or null on success.
  */
-export function loadDefaultWorkers(tenantId: string): number | null {
-  try {
-    const n = Number(localStorage.getItem(`default_workers:${tenantId}`));
-    if (Number.isInteger(n) && n >= 1 && n <= MAX_WORKERS) return n;
-  } catch {
-    // localStorage unavailable — no default.
-  }
-  return null;
+async function write(fields: {
+  preset_1?: number; preset_2?: number; preset_3?: number;
+  workers_1?: number; workers_2?: number; workers_3?: number; workers_4?: number; workers_5?: number;
+  default_workers?: number | null;
+}): Promise<string | null> {
+  const { error } = await getSupabase()
+    .from("bolag_settings")
+    .upsert(fields, { onConflict: "tenant_id" });
+  return error ? fel(error, "Inställningarna kunde inte sparas. Försök igen.") : null;
 }
 
-export function saveDefaultWorkers(tenantId: string, n: number): void {
-  try {
-    localStorage.setItem(`default_workers:${tenantId}`, String(n));
-  } catch {
-    // localStorage unavailable — a silent no-op is acceptable.
-  }
+export function saveBreakPresets(p: Presets): Promise<string | null> {
+  return write({ preset_1: p[0], preset_2: p[1], preset_3: p[2] });
 }
 
-export function clearDefaultWorkers(tenantId: string): void {
-  try {
-    localStorage.removeItem(`default_workers:${tenantId}`);
-  } catch {
-    // localStorage unavailable — nothing stored to clear.
-  }
+/** The five counts and the default together: the database refuses a default that is not one of them. */
+export function saveWorkerSettings(options: WorkerOptions, defaultWorkers: number | null): Promise<string | null> {
+  return write({
+    workers_1: options[0], workers_2: options[1], workers_3: options[2],
+    workers_4: options[3], workers_5: options[4], default_workers: defaultWorkers,
+  });
 }

@@ -7,30 +7,32 @@ import {
   C, Card, ChevronRight, PrimaryButton, SecondaryButton, SectionLabel, SHADOW, SoftInput,
   SoftNotice, SoftScreen, SoftToast,
 } from "@/components/soft";
-import { getSupabase } from "@/lib/supabase/client";
 import {
-  clearDefaultWorkers, DEFAULT_PRESETS, DEFAULT_WORKER_OPTIONS, loadDefaultWorkers, loadPresets,
-  loadWorkerOptions, MAX_WORKERS, saveDefaultWorkers, savePresets, saveWorkerOptions,
-  type Presets, type WorkerOptions,
+  DEFAULT_PRESETS, DEFAULT_WORKER_OPTIONS, loadCompanySettings, MAX_WORKERS,
+  saveBreakPresets, saveWorkerSettings, type Presets, type WorkerOptions,
 } from "@/lib/presets";
 import { useTourReplay } from "@/components/tour/tour-provider";
 
 /**
  * Inställningar — the company's settings hub.
  *
- * Three sections:
- *   1. Lunch & Rast — configure the three break-duration presets that
- *      appear on shift creation. Stored per bolag (localStorage, tenant-keyed).
- *   2. Företaget — link to the company's document details (address etc.).
- *   3. Guide — replay the first-launch tour.
+ * Sections:
+ *   1. Lunch & Rast — the three break-duration presets shown on shift creation.
+ *   2. Antal arbetare — the five counts Skiftfabrik offers, and which is pre-selected.
+ *   3. Företaget — link to the company's document details (address etc.).
+ *   4. Guide — replay the first-launch tour.
+ *
+ * 1 and 2 are one row per company in public.bolag_settings, read by everyone
+ * in it and written only by its admin (RLS). They used to be localStorage, so
+ * "Värdena gäller för hela bolaget" held on one browser only (QA 2026-11-28).
  *
  * "Alla Konton" moved to /konton; this URL is now the settings hub,
  * matching the Inställningar entry that replaced Guide in every home menu.
  */
 function Installningar() {
   const replay = useTourReplay();
-  const [tenantId, setTenantId] = useState<string | null>(null);
-  const [, setPresetsState] = useState<Presets>([...DEFAULT_PRESETS]);
+  /** The row has been read; nothing saves before it has, so a save never overwrites unseen values. */
+  const [loaded, setLoaded] = useState(false);
   const [inputs, setInputs] = useState<[string, string, string]>(
     DEFAULT_PRESETS.map(String) as [string, string, string],
   );
@@ -45,20 +47,17 @@ function Installningar() {
   const [optionError, setOptionError] = useState<string | null>(null);
 
   useEffect(() => {
+    let live = true;
     void (async () => {
-      const { data } = await getSupabase().from("tenant").select("id").maybeSingle();
-      if (data?.id) {
-        setTenantId(data.id);
-        const p = loadPresets(data.id);
-        setPresetsState(p);
-        setInputs(p.map(String) as [string, string, string]);
-        const o = loadWorkerOptions(data.id);
-        setWorkerOptions(o);
-        setOptionInputs(o.map(String));
-        const d = loadDefaultWorkers(data.id);
-        setDefaultWorkers(d !== null && o.includes(d) ? d : null);
-      }
+      const s = await loadCompanySettings();
+      if (!live) return;
+      setInputs(s.presets.map(String) as [string, string, string]);
+      setWorkerOptions(s.workerOptions);
+      setOptionInputs(s.workerOptions.map(String));
+      setDefaultWorkers(s.defaultWorkers);
+      setLoaded(true);
     })();
+    return () => { live = false; };
   }, []);
 
   function handleInput(i: 0 | 1 | 2, v: string) {
@@ -69,7 +68,7 @@ function Installningar() {
     });
   }
 
-  function handleSave() {
+  async function handleSave() {
     const parsed = inputs.map((s) => {
       const n = parseInt(s, 10);
       return Number.isFinite(n) && n > 0 && n <= 240 ? n : NaN;
@@ -80,14 +79,13 @@ function Installningar() {
     }
     setError(null);
     setBusy(true);
-    const next = parsed as unknown as Presets;
-    if (tenantId) savePresets(tenantId, next);
-    setPresetsState(next);
+    const err = await saveBreakPresets(parsed as unknown as Presets);
     setBusy(false);
+    if (err) { setError(err); return; }
     setSaved("Preseter sparade.");
   }
 
-  function handleSaveOptions() {
+  async function handleSaveOptions() {
     const parsed = optionInputs.map((s) => {
       const n = Number(s.trim());
       return Number.isInteger(n) && n >= 1 && n <= MAX_WORKERS ? n : NaN;
@@ -102,18 +100,27 @@ function Installningar() {
     }
     setOptionError(null);
     const next = [...parsed].sort((a, b) => a - b) as WorkerOptions;
-    if (tenantId) {
-      saveWorkerOptions(tenantId, next);
-      // A default that is no longer one of the options would pre-select a
-      // button that does not exist, so it goes with the option it named.
-      if (defaultWorkers !== null && !next.includes(defaultWorkers)) {
-        clearDefaultWorkers(tenantId);
-        setDefaultWorkers(null);
-      }
-    }
+    // A default that is no longer one of the options would pre-select a
+    // button that does not exist, so it goes with the option it named.
+    const keep = defaultWorkers !== null && next.includes(defaultWorkers) ? defaultWorkers : null;
+    setBusy(true);
+    const err = await saveWorkerSettings(next, keep);
+    setBusy(false);
+    if (err) { setOptionError(err); return; }
     setWorkerOptions(next);
     setOptionInputs(next.map(String));
+    setDefaultWorkers(keep);
     setSaved("Antal sparade.");
+  }
+
+  async function chooseDefault(n: number) {
+    setBusy(true);
+    const err = await saveWorkerSettings(workerOptions, n);
+    setBusy(false);
+    if (err) { setOptionError(err); return; }
+    setOptionError(null);
+    setDefaultWorkers(n);
+    setSaved(`Standard antal arbetare: ${n} st.`);
   }
 
   return (
@@ -163,7 +170,7 @@ function Installningar() {
           </div>
 
           <div className="mt-[18px]">
-            <PrimaryButton onClick={handleSave} disabled={busy || tenantId === null}>
+            <PrimaryButton onClick={() => void handleSave()} disabled={busy || !loaded}>
               {busy ? "Sparar…" : "Spara preseter"}
             </PrimaryButton>
           </div>
@@ -215,7 +222,7 @@ function Installningar() {
           </div>
 
           <div className="mt-[18px]">
-            <SecondaryButton onClick={handleSaveOptions} disabled={tenantId === null}>
+            <SecondaryButton onClick={() => void handleSaveOptions()} disabled={busy || !loaded}>
               Spara antal
             </SecondaryButton>
           </div>
@@ -234,13 +241,8 @@ function Installningar() {
                   key={n}
                   type="button"
                   aria-pressed={active}
-                  disabled={tenantId === null}
-                  onClick={() => {
-                    if (!tenantId) return;
-                    saveDefaultWorkers(tenantId, n);
-                    setDefaultWorkers(n);
-                    setSaved(`Standard antal arbetare: ${n} st.`);
-                  }}
+                  disabled={busy || !loaded}
+                  onClick={() => void chooseDefault(n)}
                   className="flex-1 rounded-full py-[10px] text-[15px] font-bold transition-colors disabled:opacity-40"
                   style={{
                     background: active ? C.accent : C.panel2,

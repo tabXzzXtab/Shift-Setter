@@ -14,8 +14,7 @@ import { TimeField } from "@/components/time-wheel";
 import { getSupabase } from "@/lib/supabase/client";
 import { stockholmToday, svDate } from "@/lib/dates";
 import {
-  DEFAULT_PRESETS, DEFAULT_WORKER_OPTIONS, loadDefaultWorkers, loadPresets, loadWorkerOptions,
-  type Presets, type WorkerOptions,
+  DEFAULT_PRESETS, DEFAULT_WORKER_OPTIONS, loadCompanySettings, type Presets, type WorkerOptions,
 } from "@/lib/presets";
 import { useAccount } from "@/lib/account";
 
@@ -408,16 +407,15 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
         ),
       );
 
-      const { data: t } = await sb.from("tenant").select("id").maybeSingle();
-      if (t?.id) {
-        setPresets(loadPresets(t.id));
-        const options = loadWorkerOptions(t.id);
-        setWorkerOptions(options);
-        // Inställningar's starting count -- only if nobody has picked one yet,
-        // and only if it is still one of the buttons.
-        const n = loadDefaultWorkers(t.id);
-        if (n && options.includes(n)) setWorkerCount((cur) => cur || n);
-      }
+      // Inställningar's company-wide row (public.bolag_settings), the same one
+      // every device in the company reads.
+      const settings = await loadCompanySettings();
+      setPresets(settings.presets);
+      setWorkerOptions(settings.workerOptions);
+      // The starting count -- only if nobody has picked one yet, and only if it
+      // is still one of the buttons.
+      const n = settings.defaultWorkers;
+      if (n && settings.workerOptions.includes(n)) setWorkerCount((cur) => cur || n);
     })();
   }, [reload]);
 

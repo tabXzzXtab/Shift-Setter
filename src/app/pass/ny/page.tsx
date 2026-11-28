@@ -13,7 +13,7 @@ import { PaintCalendar } from "@/components/paint-calendar";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { stockholmToday, svDate } from "@/lib/dates";
 import { defaultHours } from "@/lib/hours";
-import { DEFAULT_PRESETS, loadPresets, type Presets } from "@/lib/presets";
+import { DEFAULT_PRESETS, loadCompanySettings, type Presets } from "@/lib/presets";
 import { fel } from "@/lib/fel";
 import { useTourAutofill } from "@/components/tour/use-tour-autofill";
 import { tourSignal } from "@/lib/tour/signal";
@@ -139,8 +139,7 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
       const { data: c } = await sb
         .from("project_day").select("project_id, work_date").not("confirmed_at", "is", null);
       setClosed(new Set((c ?? []).map((x) => `${x.project_id}|${x.work_date}`)));
-      const { data: t } = await sb.from("tenant").select("id").maybeSingle();
-      if (t?.id) setPresets(loadPresets(t.id));
+      setPresets((await loadCompanySettings()).presets);
     })();
   }, []);
 

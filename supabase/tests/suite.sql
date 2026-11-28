@@ -2305,6 +2305,43 @@ insert into public.forval (worker_id, work_date, can_work, tenant_id)
 values ('77777777-7777-7777-7777-77777777777d', app.stockholm_today() + 30, true,
         '77777777-7777-7777-7777-777777777777');
 
+-- ---- BOLAG SETTINGS: company-wide, admin-written (20261128190000) ---------
+-- Inställningar's presets and worker counts. Everyone in the company reads the
+-- row; only an admin writes it; another company sees nothing. The outsider is
+-- the Suite Klient AB arbetare above -- active, so an empty read is the
+-- policy's doing and not a dead account's.
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+insert into public.bolag_settings
+  (preset_1, preset_2, preset_3, workers_1, workers_2, workers_3, workers_4, workers_5, default_workers)
+values (20, 40, 60, 2, 4, 6, 8, 10, 6)
+on conflict (tenant_id) do update set
+  preset_1 = excluded.preset_1, preset_2 = excluded.preset_2, preset_3 = excluded.preset_3,
+  workers_1 = excluded.workers_1, workers_2 = excluded.workers_2, workers_3 = excluded.workers_3,
+  workers_4 = excluded.workers_4, workers_5 = excluded.workers_5,
+  default_workers = excluded.default_workers;
+select pg_temp.ok(
+  (select preset_1 = 20 and workers_5 = 10 and default_workers = 6 from public.bolag_settings),
+  'BOLAG.admin_writes', 'an admin saves the company''s presets and worker counts');
+
+select pg_temp.act_as((select v from fx where k = 'w1'));
+select pg_temp.ok(
+  (select count(*) = 1 and bool_and(preset_2 = 40 and workers_3 = 6) from public.bolag_settings),
+  'BOLAG.colleague_reads', 'an arbetare in the same company reads the same values');
+-- RLS filters an UPDATE it refuses to zero rows: asserted on state, not on a raise.
+update public.bolag_settings set preset_1 = 99, workers_5 = 30;
+
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.ok(
+  (select preset_1 = 20 and workers_5 = 10 from public.bolag_settings),
+  'BOLAG.only_admin_writes', 'an arbetare''s update changes nothing');
+
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777c');
+select pg_temp.ok(
+  (select count(*) = 0 from public.bolag_settings),
+  'BOLAG.other_company_cannot_read', 'another company''s user sees no settings row (invariant 12)');
+reset role;
+
 set local role authenticated;
 
 -- A leader on another project cannot take someone off this one.

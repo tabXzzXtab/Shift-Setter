@@ -54,6 +54,18 @@ column arbetsdagbok.project_id uuid NOT NULL
 column arbetsdagbok.tenant_id uuid NOT NULL
 column arbetsledare_roster.id uuid
 column arbetsledare_roster.name text
+column bolag_settings.default_workers smallint
+column bolag_settings.preset_1 smallint NOT NULL DEFAULT 15
+column bolag_settings.preset_2 smallint NOT NULL DEFAULT 30
+column bolag_settings.preset_3 smallint NOT NULL DEFAULT 45
+column bolag_settings.tenant_id uuid NOT NULL DEFAULT app.current_tenant_id()
+column bolag_settings.updated_at timestamp with time zone NOT NULL DEFAULT now()
+column bolag_settings.updated_by uuid DEFAULT auth.uid()
+column bolag_settings.workers_1 smallint NOT NULL DEFAULT 1
+column bolag_settings.workers_2 smallint NOT NULL DEFAULT 2
+column bolag_settings.workers_3 smallint NOT NULL DEFAULT 3
+column bolag_settings.workers_4 smallint NOT NULL DEFAULT 4
+column bolag_settings.workers_5 smallint NOT NULL DEFAULT 5
 column cancelled_day.cancelled_at timestamp with time zone
 column cancelled_day.cancelled_passes integer
 column cancelled_day.project_id uuid
@@ -337,6 +349,13 @@ constr arbetsdagbok FOREIGN KEY (project_id) REFERENCES project(id) ON DELETE CA
 constr arbetsdagbok FOREIGN KEY (project_id, tenant_id) REFERENCES project(id, tenant_id) DEFERRABLE
 constr arbetsdagbok FOREIGN KEY (tenant_id) REFERENCES tenant(id)
 constr arbetsdagbok PRIMARY KEY (id)
+constr bolag_settings CHECK (((1 <= workers_1) AND (workers_1 < workers_2) AND (workers_2 < workers_3) AND (workers_3 < workers_4) AND (workers_4 < workers_5) AND (workers_5 <= 30)))
+constr bolag_settings CHECK (((default_workers IS NULL) OR (((((default_workers = workers_1) OR (default_workers = workers_2)) OR (default_workers = workers_3)) OR (default_workers = workers_4)) OR (default_workers = workers_5))))
+constr bolag_settings CHECK (((preset_1 >= 1) AND (preset_1 <= 240)))
+constr bolag_settings CHECK (((preset_2 >= 1) AND (preset_2 <= 240)))
+constr bolag_settings CHECK (((preset_3 >= 1) AND (preset_3 <= 240)))
+constr bolag_settings FOREIGN KEY (tenant_id) REFERENCES tenant(id)
+constr bolag_settings PRIMARY KEY (tenant_id)
 constr clock_edit CHECK ((field = ANY (ARRAY['clock_in'::text, 'clock_out'::text])))
 constr clock_edit FOREIGN KEY (edited_by) REFERENCES account(id)
 constr clock_edit FOREIGN KEY (tenant_id) REFERENCES tenant(id)
@@ -536,6 +555,7 @@ index  CREATE UNIQUE INDEX account_id_tenant_key ON public.account USING btree (
 index  CREATE UNIQUE INDEX account_pkey ON public.account USING btree (id)
 index  CREATE UNIQUE INDEX analytics_event_pkey ON public.analytics_event USING btree (id)
 index  CREATE UNIQUE INDEX arbetsdagbok_pkey ON public.arbetsdagbok USING btree (id)
+index  CREATE UNIQUE INDEX bolag_settings_pkey ON public.bolag_settings USING btree (tenant_id)
 index  CREATE UNIQUE INDEX clock_edit_pkey ON public.clock_edit USING btree (id)
 index  CREATE UNIQUE INDEX day_review_pkey ON public.day_review USING btree (id)
 index  CREATE UNIQUE INDEX forval_pkey ON public.forval USING btree (worker_id, work_date)
@@ -572,6 +592,9 @@ policy account.account_admin_write [ALL] USING((app.in_tenant(tenant_id) AND app
 policy account.account_self_or_admin_select [SELECT] USING(((id = ( SELECT auth.uid() AS uid)) OR (app.in_tenant(tenant_id) AND app.is_admin()))) CHECK(-)
 policy analytics_event.analytics_event_insert [INSERT] USING(-) CHECK((app.in_tenant(tenant_id) AND COALESCE((role = app."current_role"()), false) AND (NOT app.is_super_admin())))
 policy arbetsdagbok.arbetsdagbok_admin [ALL] USING((app.in_tenant(tenant_id) AND app.is_admin())) CHECK((app.in_tenant(tenant_id) AND app.is_admin()))
+policy bolag_settings.bolag_settings_insert [INSERT] USING(-) CHECK((app.in_tenant(tenant_id) AND app.is_admin()))
+policy bolag_settings.bolag_settings_select [SELECT] USING(app.in_tenant(tenant_id)) CHECK(-)
+policy bolag_settings.bolag_settings_update [UPDATE] USING((app.in_tenant(tenant_id) AND app.is_admin())) CHECK((app.in_tenant(tenant_id) AND app.is_admin()))
 policy clock_edit.clock_edit_leader_select [SELECT] USING((app.in_tenant(tenant_id) AND (EXISTS ( SELECT 1
    FROM (tilldelning t
      JOIN pass p ON ((p.id = t.pass_id)))
@@ -630,6 +653,7 @@ policy worker.worker_self_profile_update [UPDATE] USING((app.in_tenant(tenant_id
 rls    account enabled=t
 rls    analytics_event enabled=t
 rls    arbetsdagbok enabled=t
+rls    bolag_settings enabled=t
 rls    clock_edit enabled=t
 rls    day_review enabled=t
 rls    forval enabled=t
@@ -677,6 +701,7 @@ trig   account_unpause on account -> tg_account_unpause enabled=O
 trig   arbetsdagbok_guard on arbetsdagbok -> tg_arbetsdagbok_guard enabled=O
 trig   assignment_write_guard on tilldelning -> tg_assignment_write_guard enabled=O
 trig   block_guard on tilldelning -> tg_block_guard enabled=O
+trig   bolag_settings_touch on bolag_settings -> tg_bolag_settings_touch enabled=O
 trig   clock_evidence on tilldelning -> tg_clock_evidence enabled=O
 trig   confirmation_guard on project_day -> tg_confirmation_guard enabled=O
 trig   enforce_bucket_name_length_trigger on storage.buckets -> enforce_bucket_name_length enabled=O
@@ -748,6 +773,7 @@ func   app.tg_account_unpause() md5=5796a885a774351e6d2b1d4f46170343
 func   app.tg_arbetsdagbok_guard() md5=7f057dbe06f84893c079302373dc7324
 func   app.tg_assignment_write_guard() md5=f881334e120d8c970a332cb2e581f32b
 func   app.tg_block_guard() md5=b26fbbab450281b7deb537ec3212c1bd
+func   app.tg_bolag_settings_touch() md5=2cd0a5f82ac61406b149da8b7d574ddc
 func   app.tg_clock_evidence() md5=6c33ff53dff91ccee095fa5abb4ec25d
 func   app.tg_confirmation_guard() md5=b7b70bc26a8536dc1db26a5d0ad5f1ce
 func   app.tg_handpick_is_an_arbetare() md5=ae1fa4cafeecff7403d574bc1acb9ec7
@@ -1054,6 +1080,7 @@ grant  INSERT on analytics_event to authenticated
 grant  INSERT on arbetsdagbok to authenticated
 grant  INSERT on arbetsledare_roster to anon
 grant  INSERT on arbetsledare_roster to authenticated
+grant  INSERT on bolag_settings to authenticated
 grant  INSERT on clock_edit to authenticated
 grant  INSERT on day_history to authenticated
 grant  INSERT on day_review to authenticated
@@ -1127,6 +1154,7 @@ grant  SELECT on account_directory to authenticated
 grant  SELECT on arbetsdagbok to authenticated
 grant  SELECT on arbetsledare_roster to anon
 grant  SELECT on arbetsledare_roster to authenticated
+grant  SELECT on bolag_settings to authenticated
 grant  SELECT on cancelled_day to authenticated
 grant  SELECT on clock_edit to authenticated
 grant  SELECT on day_history to authenticated
@@ -1237,6 +1265,7 @@ grant  UPDATE on account_directory to authenticated
 grant  UPDATE on arbetsdagbok to authenticated
 grant  UPDATE on arbetsledare_roster to anon
 grant  UPDATE on arbetsledare_roster to authenticated
+grant  UPDATE on bolag_settings to authenticated
 grant  UPDATE on clock_edit to authenticated
 grant  UPDATE on day_history to authenticated
 grant  UPDATE on day_review to authenticated
@@ -1312,6 +1341,7 @@ funcdef app.tg_account_unpause() security=definer volatile=volatile config=searc
 funcdef app.tg_arbetsdagbok_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=66b794ef65929ac0c59a1b30052c59dc
 funcdef app.tg_assignment_write_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=1f38f1a6ba7a0e8238ba37cdac90b467
 funcdef app.tg_block_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=0e76010ffcdaf3fc0d74b36f0eff898f
+funcdef app.tg_bolag_settings_touch() security=definer volatile=volatile config=search_path="" returns=trigger md5=3574bcdb742fad611f0a637882109a4d
 funcdef app.tg_clock_evidence() security=definer volatile=volatile config=search_path="" returns=trigger md5=a4bc533747c9dc657cd477e6210e47af
 funcdef app.tg_confirmation_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=04da9cd37390867027165cbeb7af074e
 funcdef app.tg_handpick_is_an_arbetare() security=definer volatile=volatile config=search_path="" returns=trigger md5=d92a232820c68d5c4030507e0893ac1c
@@ -1609,6 +1639,7 @@ grantfn app.tg_account_unpause() EXECUTE=PUBLIC,authenticated
 grantfn app.tg_arbetsdagbok_guard() EXECUTE=authenticated
 grantfn app.tg_assignment_write_guard() EXECUTE=authenticated
 grantfn app.tg_block_guard() EXECUTE=authenticated
+grantfn app.tg_bolag_settings_touch() EXECUTE=authenticated
 grantfn app.tg_clock_evidence() EXECUTE=authenticated
 grantfn app.tg_confirmation_guard() EXECUTE=authenticated
 grantfn app.tg_handpick_is_an_arbetare() EXECUTE=PUBLIC,authenticated
