@@ -37,6 +37,16 @@
   animation: slidedown 260ms cubic-bezier(.2, .8, .3, 1) both;
 }
 
+/* SoftToast, which rises from the bottom edge so it never covers a header. */
+@keyframes slideup {
+  from { transform: translateY(130%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.animate-slideup {
+  animation: slideup 260ms cubic-bezier(.2, .8, .3, 1) both;
+}
+
 /*
  * The onboarding PIN gate refusing a code.
  *
@@ -85,6 +95,7 @@
   /* The bar still appears -- only its travel is dropped. It carries
      information, so it is not decoration the way the pulse is. */
   .animate-slidedown { animation: none; }
+  .animate-slideup { animation: none; }
   /* The shake goes entirely. It is the one signal on the gate that carries no
      words, which is why the refusal is written out beside it -- see above. */
   .animate-shake { animation: none; }

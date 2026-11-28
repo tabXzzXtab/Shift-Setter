@@ -1235,7 +1235,12 @@ export function SoftDone({ title, line }: { title: string; line?: ReactNode }) {
 
 /**
  * A plain confirmation that an action worked -- "Sparat.", "Bilden är sparad."
- * -- dropped in under the top of the screen and gone again after four seconds.
+ * -- risen in above the bottom edge and gone again after four seconds.
+ *
+ * AT THE BOTTOM, NOT THE TOP (waterboard QA, 2026-11-28). At the top it sat
+ * over ← Tillbaka for its four seconds, so the tap people make straight after
+ * Spara hit the toast and went nowhere. Nothing a toast is shown on keeps a
+ * control fixed to the bottom edge.
  *
  * ONLY FOR THE PLAIN ONES. A note that tells the reader a consequence ("Kontot
  * är pausat. Pass som inte har börjat är frisläppta …") stays inline as a
@@ -1252,18 +1257,22 @@ export function SoftToast({ message, onDone }: { message: string | null; onDone:
     return () => clearTimeout(t);
   }, [message]);
 
-  // SWIPE TO DISMISS: 80px sideways or upward ends it at once, the same
-  // onDone the timer calls. Touch only -- a mouse has nothing to swipe with,
-  // and the four seconds still end it for everyone.
+  // SWIPE TO DISMISS: 80px sideways, or 24px down, ends it at once, the same
+  // onDone the timer calls. Down is short on purpose: the toast's centre sits
+  // about 40px above the screen's edge, and a finger cannot travel past it.
+  // Touch only -- a mouse has nothing to swipe with, and the four seconds
+  // still end it for everyone.
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const SWIPE = 80;
+  const SWIPE_SIDE = 80;
+  const SWIPE_DOWN = 24;
 
   if (!message) return null;
   return (
     <div
       role="status"
       aria-live="polite"
-      className="animate-slidedown fixed inset-x-0 top-3 z-[60] mx-auto w-[calc(100%-32px)] max-w-[358px]"
+      className="animate-slideup fixed inset-x-0 z-[60] mx-auto w-[calc(100%-32px)] max-w-[358px]"
+      style={{ bottom: "calc(12px + env(safe-area-inset-bottom))" }}
       onTouchStart={(e) => {
         const t = e.touches[0];
         touchStart.current = t ? { x: t.clientX, y: t.clientY } : null;
@@ -1275,7 +1284,7 @@ export function SoftToast({ message, onDone }: { message: string | null; onDone:
         if (!s || !t) return;
         const dx = t.clientX - s.x;
         const dy = t.clientY - s.y;
-        if (Math.abs(dx) >= SWIPE || dy <= -SWIPE) done.current();
+        if (Math.abs(dx) >= SWIPE_SIDE || dy >= SWIPE_DOWN) done.current();
       }}
     >
       <div
