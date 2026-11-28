@@ -5,12 +5,58 @@ import { C, SHADOW, SoftField, SoftInput } from "@/components/soft";
 
 type Suggestion = { display_name: string; place_id: string };
 
+/** What Photon returns per feature (GeoJSON properties), the parts used here. */
+type PhotonProps = {
+  osm_type?: string; osm_id?: number; type?: string; name?: string;
+  street?: string; housenumber?: string; postcode?: string; city?: string;
+  town?: string; village?: string; locality?: string; countrycode?: string;
+};
+
+/** Sweden, as Photon's bbox wants it: minLon,minLat,maxLon,maxLat. */
+const SWEDEN_BBOX = "10.5,55.0,24.2,69.1";
+
 /**
- * Address input with Nominatim autocomplete, restricted to Sweden.
+ * The house number in what was typed ("Storgatan 12 Hörby" -> "12",
+ * "Storgatan 12B" -> "12B"). Not a postcode: a five-digit run, or "242 30",
+ * is skipped.
+ */
+export function typedHouseNumber(q: string): string | null {
+  const cleaned = q.replace(/\b\d{3}\s?\d{2}\b/g, " ");
+  const m = /(?:^|\s)(\d{1,4}\s?[A-Za-z]?)(?=[\s,]|$)/.exec(cleaned);
+  return m ? m[1]!.replace(/\s+/g, "") : null;
+}
+
+/**
+ * One suggestion's text: "street housenumber, postcode city", with the place's
+ * own name first when it is not a street or an address (a school, a stop).
+ * A street with no number in the map gets the number the user typed, so
+ * picking it never loses the "12" (waterboard QA, 2026-11-28).
+ */
+export function suggestionLabel(p: PhotonProps, typedNumber: string | null): string {
+  const isStreet = p.type === "street";
+  const street = p.street ?? (isStreet ? p.name : undefined);
+  const number = p.housenumber ?? (isStreet ? typedNumber ?? undefined : undefined);
+  const town = p.city ?? p.town ?? p.village ?? p.locality;
+  const place = !isStreet && p.name && p.name !== street ? p.name : undefined;
+  const line1 = [street, number].filter(Boolean).join(" ");
+  const line2 = [p.postcode, town].filter(Boolean).join(" ");
+  return [place, line1, line2].filter(Boolean).join(", ");
+}
+
+/**
+ * Address input with Photon autocomplete (photon.komoot.io), restricted to
+ * Sweden by a bounding box and the result's country code.
  *
- * Renders inside a SoftField. Falls back to free text when Nominatim is
- * unreachable or returns nothing. The hidden <input name=...> carries the
- * value for form submission (same as SoftInput in the forms it replaces).
+ * Photon, not Nominatim: Nominatim's usage policy forbids autocomplete, and
+ * its street-level results dropped the house number when picked (QA
+ * 2026-11-28). Photon has no Swedish language option -- it accepts default,
+ * de, en and fr, and answers 400 to "sv" -- so lang is left out, and the
+ * default gives the local (Swedish) names.
+ *
+ * Renders inside a SoftField. Falls back to free text when Photon is
+ * unreachable or returns nothing: what was typed is always what is kept unless
+ * a suggestion is tapped. The hidden <input name=...> carries the value for
+ * form submission (same as SoftInput in the forms it replaces).
  */
 export function AddressField({
   name, label, help, required, value, onChange,
@@ -35,12 +81,21 @@ export function AddressField({
     debounce.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&countrycodes=se&format=json&addressdetails=1&limit=5`;
-        const res = await fetch(url, {
-          headers: { "Accept-Language": "sv" },
-        });
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&bbox=${SWEDEN_BBOX}`;
+        const res = await fetch(url);
         if (!res.ok) { setSuggestions([]); return; }
-        const data = (await res.json()) as Suggestion[];
+        const body = (await res.json()) as { features?: { properties?: PhotonProps }[] };
+        const typed = typedHouseNumber(q);
+        const seen = new Set<string>();
+        const data: Suggestion[] = [];
+        for (const f of body.features ?? []) {
+          const p = f.properties ?? {};
+          if (p.countrycode && p.countrycode !== "SE") continue;
+          const label = suggestionLabel(p, typed);
+          if (!label || seen.has(label)) continue;
+          seen.add(label);
+          data.push({ display_name: label, place_id: `${p.osm_type ?? ""}${p.osm_id ?? label}` });
+        }
         setSuggestions(data);
         setOpen(data.length > 0);
       } catch {
