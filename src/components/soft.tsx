@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 // here: two copies of "what do we draw when there is no photograph" is two
 // copies that drift.
 import { initials } from "@/lib/avatar";
+import { tapLight } from "@/lib/haptics";
 
 /**
  * The handoff's design language, as components.
@@ -855,7 +856,9 @@ export function PrimaryButton({
   return (
     <button
       type={type}
-      onClick={onClick}
+      // The one filled button on a screen is the act the screen exists for
+      // (Skapa skift, Spara, Stäng passet), so it is the one that taps back.
+      onClick={() => { tapLight(); onClick?.(); }}
       disabled={disabled}
       className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
       style={{

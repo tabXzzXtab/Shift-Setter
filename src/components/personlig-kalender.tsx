@@ -10,6 +10,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { longDayHeading } from "@/lib/dates";
 import { useAccount } from "@/lib/account";
 import { fel } from "@/lib/fel";
+import { cancelReminder } from "@/lib/reminders";
 
 /**
  * How many events a day cell draws before it stops drawing them.
@@ -132,6 +133,7 @@ export function PersonligKalender({
     // list cannot outlive the event it describes.
     const { error } = await getSupabase().from("personal_event").delete().eq("id", id);
     if (error) setError(fel(error, "Ärendet kunde inte tas bort. Ladda om sidan."));
+    else await cancelReminder(id);
     setBusy(false);
     setTick((t) => t + 1);
   }

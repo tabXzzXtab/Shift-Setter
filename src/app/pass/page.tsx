@@ -11,6 +11,7 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { fel } from "@/lib/fel";
+import { tapLight } from "@/lib/haptics";
 import {
   addDays, hhmm, longDayHeading, passEndAt, passStartAt, stockholmToday,
 } from "@/lib/dates";
@@ -337,7 +338,7 @@ function AllaPass({ askedProject }: { askedProject: string | null }) {
                   <div className="px-4 pb-[14px] pt-1">
                     <button
                       type="button"
-                      onClick={() => ask(p)}
+                      onClick={() => { tapLight(); ask(p); }}
                       disabled={busy}
                       className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
                       style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}

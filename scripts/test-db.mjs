@@ -334,6 +334,12 @@ const CONTROLS = [
    "using (owner_id = (select auth.uid())) with check (true)",
    "PERSONAL.cannot_create_in_another_name"],
 
+  ["personlig kalender -- a reminder is one of the five the form offers",
+   // Without the constraint a phone would be handed an offset no screen can
+   // show, and the ärende would remind at a time nobody chose.
+   "alter table public.personal_event drop constraint personal_event_reminder_is_a_choice",
+   "PERSONAL.reminder_is_one_of_the_choices"],
+
   ["push token -- a handset belongs to whoever signed in last",
    // The primary key moved off the token and onto (account_id, token), which
    // is the shape that looks perfectly reasonable in review: every account
@@ -1564,6 +1570,7 @@ console.log("=".repeat(74));
 console.log("BASELINE -- every guard in place, the suite must pass");
 console.log("=".repeat(74));
 
+let ran = 0;
 const baseline = await runSuite(null);
 if (baseline) {
   console.log(`  FAIL at ${baseline.assertion ?? "(not an assertion)"}`);
@@ -1578,7 +1585,15 @@ if (!baseline) {
   console.log("NEGATIVE CONTROLS -- remove one guard, the named assertion must fail");
   console.log("=".repeat(74));
 
-  for (const [label, disable, expected] of CONTROLS) {
+  // TEST_DB_ONLY=<text> runs only the controls whose expected assertion
+  // contains <text> -- for iterating on one guard. A filtered run is never a
+  // status report: the closing line says how many of the controls it ran.
+  const only = process.env.TEST_DB_ONLY;
+  const chosen = only ? CONTROLS.filter(([, , e]) => e.includes(only)) : CONTROLS;
+  if (only) console.log(`  (TEST_DB_ONLY=${only}: ${chosen.length} of ${CONTROLS.length} controls)`);
+  ran = chosen.length;
+
+  for (const [label, disable, expected] of chosen) {
     const r = await runSuite(disable);
     if (!r) {
       console.log(`  RED    ${label}`);
@@ -1599,7 +1614,9 @@ await client.end();
 
 console.log("\n" + "=".repeat(74));
 console.log(reds === 0
-  ? `ALL GREEN -- baseline passes and all ${CONTROLS.length} negative controls fail where they should`
+  ? (ran === CONTROLS.length
+      ? `ALL GREEN -- baseline passes and all ${CONTROLS.length} negative controls fail where they should`
+      : `GREEN FOR THE ${ran} OF ${CONTROLS.length} CONTROLS RUN -- not a full run`)
   : `${reds} RED`);
 console.log("The database is unchanged: every run was rolled back.");
 process.exit(reds === 0 ? 0 : 1);

@@ -4148,6 +4148,30 @@ select pg_temp.rejects($$
 $$, 'PERSONAL.colour_is_from_the_palette');
 reset role;
 
+-- A reminder is one of the five the form offers: none, at the time, 15
+-- minutes, an hour, a day. The owner sets one on their own ärende; a value the
+-- form cannot produce is refused, because nothing could show or change it.
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+update public.personal_event set reminder_minutes = 15
+where id = 'eeeeeeee-0000-0000-0000-0000000000e1';
+reset role;
+select pg_temp.ok(
+  (select reminder_minutes from public.personal_event
+   where id = 'eeeeeeee-0000-0000-0000-0000000000e1') = 15,
+  'PERSONAL.owner_sets_a_reminder',
+  'the owner can put a 15-minute reminder on their own ärende');
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.rejects($$
+  insert into public.personal_event (owner_id, title, event_date, all_day, colour,
+                                     reminder_minutes)
+  values ((select v from fx where k = 'admin'), 'Udda påminnelse',
+          app.stockholm_today(), true, '#1b2cc1', 30)
+$$, 'PERSONAL.reminder_is_one_of_the_choices');
+reset role;
+
 -- IT IS NOT SHIFT DATA, and this is the assertion that keeps it that way when
 -- somebody later reaches for a convenient join. A personal event references
 -- nothing the Arbetsdagbok reads, and nothing the tier walk reads.

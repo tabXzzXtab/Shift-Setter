@@ -1051,6 +1051,9 @@ deliberately, and nothing does it for you.
 - **Deep paths.** The WebView answers every path without a file extension with the ROOT `index.html`. So the root page, rendered anywhere but `/`, hands the address to the client router (`NativeRouteRestore`) and renders nothing meanwhile. A path that does not exist goes home on its second attempt instead of looping. On the website the root page only ever renders at `/`, and this is inert.
 - **Links that leave the phone** — the password-reset address, a login link handed to a new worker — are built from `https://urkoll.se`, never from `window.location`, which on a phone is `capacitor://localhost`.
 - Supabase is unchanged: PostgREST and every Edge Function answer any origin.
+- **Reminders on an ärende.** `personal_event.reminder_minutes` holds one of five choices — none (NULL), at the time (0), 15 min, 1 hour, 1 day — and a check constraint refuses anything else. An all-day ärende counts back from 08:00. The database sends nothing: the OWNER's phone schedules a local notification when the ärende is saved, cancels it when it is deleted, and on every start reconciles its pending reminders with the owner's future ärenden, so one saved on the website still buzzes. The notification permission is asked the first time somebody picks a reminder, never at app start. Viewers are never reminded. On the web the choice is stored and nothing else happens.
+- **Haptics.** A light tap on the screen's filled primary button (Skapa skift, Spara, Stäng passet) and on Stäng Pass. Native only.
+- **Status bar and splash** use the app's colours: dark text on the stone ground, the splash is the clock on its tile colour (`#fffcfa`) and is hidden as soon as the first screen mounts.
 
 ## 7. Landing pages and navigation
 

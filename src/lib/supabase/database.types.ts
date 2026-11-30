@@ -1015,6 +1015,7 @@ export type Database = {
           event_date: string
           id: string
           owner_id: string
+          reminder_minutes: number | null
           start_time: string | null
           tenant_id: string
           title: string
@@ -1028,6 +1029,7 @@ export type Database = {
           event_date: string
           id?: string
           owner_id: string
+          reminder_minutes?: number | null
           start_time?: string | null
           tenant_id: string
           title: string
@@ -1041,6 +1043,7 @@ export type Database = {
           event_date?: string
           id?: string
           owner_id?: string
+          reminder_minutes?: number | null
           start_time?: string | null
           tenant_id?: string
           title?: string

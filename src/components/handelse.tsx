@@ -3,13 +3,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   C, Card, EmptyState, PrimaryButton, SectionLabel, SecondaryButton, SHADOW,
-  SoftField, SoftInput, SoftNotice, SoftTextarea, Tag,
+  SoftField, SoftInput, SoftNotice, SoftSelect, SoftTextarea, Tag,
 } from "./soft";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { hhmm } from "@/lib/dates";
 import { type Role } from "@/lib/account";
 import { CHIP_PALETTE } from "@/lib/project-colour";
 import { fel } from "@/lib/fel";
+import { REMINDER_CHOICES, scheduleReminder } from "@/lib/reminders";
 
 /**
  * Ärenden -- a personal_event, everywhere one is written or drawn.
@@ -38,11 +39,12 @@ export type Handelse = {
   start_time: string | null;
   end_time: string | null;
   colour: string;
+  reminder_minutes: number | null;
 };
 
 /** The columns every read of personal_event asks for, so they cannot diverge. */
 export const HANDELSE_COLUMNS =
-  "id, owner_id, title, description, event_date, all_day, start_time, end_time, colour";
+  "id, owner_id, title, description, event_date, all_day, start_time, end_time, colour, reminder_minutes";
 
 export type Konto = { id: string; name: string | null; email: string | null; role: Role };
 
@@ -209,6 +211,9 @@ export function NyHandelse({
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("10:00");
   const [colour, setColour] = useState<string>(CHIP_PALETTE[0]);
+  // "" is Ingen; anything else is minutes before, as personal_event_reminder_
+  // is_a_choice lists them.
+  const [reminder, setReminder] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -240,6 +245,7 @@ export function NyHandelse({
         start_time: allDay ? null : start,
         end_time: allDay ? null : end,
         colour,
+        reminder_minutes: reminder === "" ? null : Number(reminder),
       }))
       .select("id")
       .single();
@@ -264,6 +270,21 @@ export function NyHandelse({
         setSaving(false);
         return;
       }
+    }
+
+    // After the row exists, never before: a reminder for an ärende that failed
+    // to save would buzz about nothing. On the phone this is the first moment
+    // the notification permission is asked for; on the web it does nothing,
+    // and the phone picks the reminder up the next time the app opens.
+    if (reminder !== "") {
+      await scheduleReminder({
+        id: data.id,
+        title: title.trim(),
+        event_date: eventDate,
+        all_day: allDay,
+        start_time: allDay ? null : start,
+        reminder_minutes: Number(reminder),
+      }, true);
     }
 
     setSaving(false);
@@ -317,6 +338,23 @@ export function NyHandelse({
 
         {!allDay && !timesOk && start !== "" && end !== "" && (
           <SoftNotice tone="warn">Sluttid måste vara efter starttid.</SoftNotice>
+        )}
+
+        <SoftField label="Påminnelse">
+          <SoftSelect value={reminder} onChange={(e) => setReminder(e.target.value)} data-reminder>
+            {REMINDER_CHOICES.map((c) => (
+              <option key={c.label} value={c.minutes === null ? "" : String(c.minutes)}>
+                {c.label}
+              </option>
+            ))}
+          </SoftSelect>
+        </SoftField>
+        {reminder !== "" && (
+          <p className="-mt-[6px] text-[14px] font-medium" style={{ color: C.text2 }}>
+            {allDay
+              ? "Påminnelsen kommer som en notis i UrKoll-appen, räknat från kl. 08:00."
+              : "Påminnelsen kommer som en notis i UrKoll-appen."}
+          </p>
         )}
 
         <div>

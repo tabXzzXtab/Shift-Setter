@@ -7,6 +7,7 @@ import { Utgangen } from "@/components/utgangen";
 import { TourProvider } from "@/components/tour/tour-provider";
 import { AnalyticsTracker } from "@/components/analytics-tracker";
 import { RouteGuard } from "@/components/route-guard";
+import { NativeShell } from "@/components/native-shell";
 import "./globals.css";
 
 /**
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="sv" className={inter.variable}>
       <body className="bg-white text-black antialiased">
         <AuthProvider>
+          <NativeShell />
           {/* The banner is here rather than on each screen because "every
               screen" is what it has to mean: an operator inside a client's
               tenancy must be able to leave from wherever they got to, and a

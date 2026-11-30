@@ -27,7 +27,29 @@ const config: CapacitorConfig = {
   appId: "se.bellaserviceab.urkoll",
   appName: "UrKoll",
   webDir: "out",
+  // Behind the page before its first paint: the splash's ground, so the
+  // hand-over from splash to app shows no flash of another colour.
+  backgroundColor: "#fffcfa",
+  // iOS: keep the page out from under the status bar and the home indicator.
+  // Most screens do not pad for env(safe-area-inset-*), and "always" makes the
+  // WebView do it for them.
+  ios: { contentInset: "always" },
   android: { allowMixedContent: false },
+  plugins: {
+    // NativeShell hides it as soon as the first screen mounts; the duration is
+    // the fallback if the page never gets that far.
+    SplashScreen: {
+      launchShowDuration: 3000,
+      launchAutoHide: true,
+      backgroundColor: "#fffcfa",
+      showSpinner: false,
+      androidScaleType: "CENTER_CROP",
+    },
+    // Dark text on the app's stone ground; NativeShell sets the same at
+    // runtime, this covers the launch.
+    StatusBar: { style: "LIGHT", backgroundColor: "#f7f6f3", overlaysWebView: false },
+    LocalNotifications: { iconColor: "#e87a46" },
+  },
 };
 
 export default config;

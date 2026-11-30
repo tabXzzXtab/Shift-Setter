@@ -10,6 +10,7 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { fel } from "@/lib/fel";
+import { cancelReminder } from "@/lib/reminders";
 
 /**
  * An ärende on its own full screen: a new one (no ?id=) or one tapped on the
@@ -73,7 +74,10 @@ function Ett({ id, from }: { id: string; from: string }) {
     const { error } = await getSupabase().from("personal_event").delete().eq("id", id);
     setBusy(false);
     if (error) setError(fel(error, "Ärendet kunde inte tas bort. Ladda om sidan."));
-    else router.push(from);
+    else {
+      await cancelReminder(id);
+      router.push(from);
+    }
   }
 
   const nameOf = (a: string) => konton.find((k) => k.id === a)?.name ?? null;

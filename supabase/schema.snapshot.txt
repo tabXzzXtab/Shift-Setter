@@ -193,6 +193,7 @@ column personal_event.end_time time without time zone
 column personal_event.event_date date NOT NULL
 column personal_event.id uuid NOT NULL DEFAULT gen_random_uuid()
 column personal_event.owner_id uuid NOT NULL
+column personal_event.reminder_minutes smallint
 column personal_event.start_time time without time zone
 column personal_event.tenant_id uuid NOT NULL
 column personal_event.title text NOT NULL
@@ -412,6 +413,7 @@ constr pass_offer FOREIGN KEY (worker_id, tenant_id) REFERENCES worker(id, tenan
 constr pass_offer PRIMARY KEY (id)
 constr pass_offer UNIQUE (pass_id, worker_id)
 constr personal_event CHECK (((all_day AND (start_time IS NULL) AND (end_time IS NULL)) OR ((NOT all_day) AND (start_time IS NOT NULL) AND (end_time IS NOT NULL) AND (end_time > start_time))))
+constr personal_event CHECK (((reminder_minutes IS NULL) OR (reminder_minutes = ANY (ARRAY[0, 15, 60, 1440]))))
 constr personal_event CHECK ((btrim(title) <> ''::text))
 constr personal_event CHECK ((colour = ANY (ARRAY['#1b2cc1'::text, '#0f6f7a'::text, '#6c3fc5'::text, '#1f7a3d'::text, '#8a5300'::text, '#8e1d15'::text, '#0a5ea8'::text, '#7a3f8f'::text])))
 constr personal_event FOREIGN KEY (owner_id) REFERENCES account(id) ON DELETE CASCADE
