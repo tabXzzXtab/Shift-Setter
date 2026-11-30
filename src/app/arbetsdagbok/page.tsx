@@ -15,6 +15,7 @@ import type { DocDay, DocPayload } from "@/lib/doc/arbetsdagbok";
 import { arbetsdagbokFilename, buildArbetsdagbokPdf } from "@/lib/doc/pdf";
 import { loadSender } from "@/lib/doc/sender";
 import { fel } from "@/lib/fel";
+import { isNative, shareNativeFile, writeNativeFile } from "@/lib/native-file";
 import { tourSignal } from "@/lib/tour/signal";
 import { useTourSandbox } from "@/components/tour/tour-provider";
 import { SANDBOX_PROJECT } from "@/lib/tour/sandbox";
@@ -179,6 +180,9 @@ function Arbetsdagbok() {
    * and refuses the share with no way to tell that apart from a real failure.
    */
   const shareFile = useRef<File | null>(null);
+  // In the native shell: where the PDF was written, so Dela reopens the sheet
+  // on the same file instead of building it again.
+  const nativeUri = useRef<string | null>(null);
 
   // THE ADMIN GUIDE'S SANDBOX (lib/tour/sandbox.ts). While it runs this page
   // shows the sandbox's project with nothing missing and nothing documented
@@ -414,6 +418,23 @@ function Arbetsdagbok() {
         type: "application/pdf",
       });
       shareFile.current = file;
+
+      // THE NATIVE APP CANNOT DOWNLOAD. Its WebView ignores <a download> on
+      // a blob, so the file is written to the app's cache and the system
+      // share sheet opens on it: Spara i Filer, Mail, AirDrop. The web below
+      // is unchanged.
+      if (isNative()) {
+        const uri = await writeNativeFile(bytes, name);
+        nativeUri.current = uri;
+        setSaved(name);
+        setDownloading(false);
+        // The file exists whatever the sheet does; a failed sheet is said,
+        // and Dela beside the file name tries again.
+        await shareNativeFile(uri, name).catch((e) =>
+          setError(fel(e, "PDF-filen kunde inte delas. Tryck på Dela för att försöka igen.")));
+        return;
+      }
+
       const href = URL.createObjectURL(file);
       const a = document.createElement("a");
       a.href = href;
@@ -439,9 +460,18 @@ function Arbetsdagbok() {
    * of its own and should not pretend to.
    */
   async function share() {
+    setError(null);
+    if (isNative()) {
+      if (!nativeUri.current) return;
+      try {
+        await shareNativeFile(nativeUri.current, saved ?? "Arbetsdagbok");
+      } catch (e) {
+        setError(fel(e, "PDF-filen kunde inte delas. Försök igen."));
+      }
+      return;
+    }
     const file = shareFile.current;
     if (!file) return;
-    setError(null);
     try {
       await navigator.share({ files: [file], title: file.name });
     } catch (e) {
@@ -486,13 +516,13 @@ function Arbetsdagbok() {
           {saved && (
             <div className="flex items-center gap-[10px] pb-[10px]">
               <div className="min-w-0 flex-1">
-                <SoftNotice tone="live">Nedladdad: {saved}</SoftNotice>
+                <SoftNotice tone="live">{isNative() ? "Skapad" : "Nedladdad"}: {saved}</SoftNotice>
               </div>
               {/* Beside the file it shares, at icon size. The document below
                   is what the screen is for, and a second full-width button
                   would argue with the one action above it. Nothing is offered
                   before the download, because there is nothing to send yet. */}
-              {canSharePdf() && (
+              {(isNative() || canSharePdf()) && (
                 <IconButton label="Dela PDF" onClick={share}><ShareIcon /></IconButton>
               )}
             </div>
