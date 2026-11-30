@@ -1,44 +1,93 @@
-﻿workflows:
-  ios-app-store:
-    name: iOS App Store
+﻿# Codemagic: the iOS app, built from this repository and uploaded to
+# App Store Connect, then handed to TestFlight.
+#
+# The app SHIPS THE BUILD (capacitor.config.ts has no server.url), so this
+# workflow runs the same static export GitHub Pages serves, copies it into
+# ios/ with `npx cap sync`, and archives that. ios/ is tracked; the copied web
+# bundle inside it is not, which is why `npm run build` comes first.
+#
+# Every credential is an environment variable reference, never a value. They
+# live in two Codemagic environment groups (Team settings > Global variables
+# and secrets, or App settings > Environment variables):
+#
+#   app_store_connect
+#     APP_STORE_CONNECT_ISSUER_ID       Issuer ID of the App Store Connect API key
+#     APP_STORE_CONNECT_KEY_IDENTIFIER  Key ID of that key
+#     APP_STORE_CONNECT_PRIVATE_KEY     contents of the .p8 file, BEGIN/END lines included
+#     CERTIFICATE_PRIVATE_KEY           an RSA private key (PEM) Codemagic uses to
+#                                       create or reuse the distribution certificate
+#     APP_STORE_APPLE_ID                the app's numeric Apple ID in App Store Connect
+#
+#   supabase_public
+#     NEXT_PUBLIC_SUPABASE_URL          the same values the GitHub Pages deploy uses;
+#     NEXT_PUBLIC_SUPABASE_ANON_KEY     inlined into the bundle at build time
+#
+# Mark all of them Secure. The anon key is public by design (it ships in every
+# browser), but there is no reason to print it in a build log.
+
+workflows:
+  ios-testflight:
+    name: iOS – TestFlight
     max_build_duration: 60
+    instance_type: mac_mini_m2
     environment:
       groups:
-        - app-store
-      node: 22.11.0
+        - app_store_connect
+        - supabase_public
+      vars:
+        BUNDLE_ID: se.bellaserviceab.urkoll
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+      node: 22
       xcode: latest
+    # Manual: a store build is a decision, not a side effect of a push to main
+    # (which already deploys the website).
     scripts:
-      - name: Set up keychain
-        script: keychain initialize
-      - name: Fetch signing files
+      - name: Install dependencies
+        script: npm ci
+
+      - name: Build the static export
         script: |
-          app-store-connect fetch-signing-files se.bellaserviceab.urkoll \
+          test -n "$NEXT_PUBLIC_SUPABASE_URL" || { echo "NEXT_PUBLIC_SUPABASE_URL is not set"; exit 1; }
+          test -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" || { echo "NEXT_PUBLIC_SUPABASE_ANON_KEY is not set"; exit 1; }
+          npm run build
+
+      - name: Copy the build into the iOS project
+        script: npx cap sync ios
+
+      - name: Set up code signing
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create
-      - name: Add certs to keychain
-        script: keychain add-certificates
-      - name: Install deps
-        script: npm ci
-      - name: Prepare web dir
-        script: mkdir -p out
-      - name: Add iOS platform
-        script: npx cap add ios
-      - name: Capacitor sync
-        script: npx cap sync ios
-      - name: Set up code signing settings
-        script: xcode-project use-profiles
-      - name: Build IPA
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Set the build number
+        # One above the highest build App Store Connect already has for this
+        # app, so every upload is accepted. MARKETING_VERSION (1.0) is set in
+        # Xcode and changed by hand for a new release.
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          NEXT=$(( ${LATEST:-0} + 1 ))
+          echo "Build number: $NEXT"
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT;/g" "$XCODE_PROJECT/project.pbxproj"
+
+      - name: Build the IPA
         script: |
           xcode-project build-ipa \
-            --project "ios/App/App.xcodeproj" \
-            --scheme "App" \
-            --config "Release"
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME" \
+            --config Release
+
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+
     publishing:
       app_store_connect:
         api_key: $APP_STORE_CONNECT_PRIVATE_KEY
-        key_id: $APP_STORE_CONNECT_KEY_ID
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
         issuer_id: $APP_STORE_CONNECT_ISSUER_ID
-        submit_to_testflight: false
+        submit_to_testflight: true
