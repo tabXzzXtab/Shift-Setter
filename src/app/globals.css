@@ -1,6 +1,18 @@
 @import "tailwindcss";
 
 /*
+ * An app, not a web page (App Store guideline 4.2). Pinch-zoom is off in the
+ * viewport (layout.tsx); this takes the double-tap zoom and the 300ms tap
+ * delay with it, and stops the phone rescaling text when it is rotated, so a
+ * page reads at the size it was designed at.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+/*
  * The live dot on the arbetare startsida's clock card.
  *
  * A keyframe cannot be expressed as a utility class, so it lives here -- the

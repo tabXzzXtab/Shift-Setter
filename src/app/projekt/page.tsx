@@ -294,7 +294,7 @@ function AllaProjekt() {
             placeholder="Sök projekt…"
             autoComplete="off"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:font-normal"
+            className="min-w-0 flex-1 bg-transparent text-[16px] font-medium outline-none placeholder:font-normal"
             style={{ color: C.ink }}
           />
           {query && (

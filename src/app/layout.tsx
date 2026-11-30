@@ -55,11 +55,20 @@ export const metadata: Metadata = {
 };
 
 // Mobile first: the phone is the design target, so the viewport is declared
-// rather than inherited, and zoom is left alone -- pinching a form is a real
-// need on a site, and disabling it is an accessibility failure.
+// rather than inherited.
+//
+// PINCH-ZOOM IS OFF (owner, 2026-11-30), so the app feels like an app and not
+// a web page -- App Store guideline 4.2. It reverses the earlier choice to
+// leave zoom alone, and the cost is the one that choice named: nobody can
+// enlarge a form by pinching. What keeps text readable instead: the scale is
+// pinned at 1 rather than shrunk, every input is at least 16px (an input under
+// 16px is what makes iOS zoom on focus), and the phone may not rescale text on
+// rotation (globals.css).
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   // The colour the phone paints its chrome with when the app is installed.
   // Next wants this on viewport rather than metadata since 14.
   themeColor: "#24180f",
