@@ -82,6 +82,39 @@ export type Database = {
           },
         ]
       }
+      account_deletion_request: {
+        Row: {
+          account_id: string
+          requested_at: string
+          tenant_id: string
+        }
+        Insert: {
+          account_id: string
+          requested_at?: string
+          tenant_id: string
+        }
+        Update: {
+          account_id?: string
+          requested_at?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_deletion_request_account_fkey"
+            columns: ["account_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "account"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "account_deletion_request_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenant"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analytics_event: {
         Row: {
           client_at: string
@@ -2423,6 +2456,7 @@ export type Database = {
         Args: { p_tilldelning: string; p_worker: string }
         Returns: undefined
       }
+      request_account_deletion: { Args: never; Returns: string }
       swap_leaders: { Args: { p_a: string; p_b: string }; Returns: undefined }
       swap_partners: { Args: { p_tilldelning: string }; Returns: Json }
       stamp: {
@@ -2470,6 +2504,7 @@ export type Database = {
         | "day_admin_confirmed"
         | "day_approved"
         | "day_awaiting_review"
+        | "account_deletion_requested"
       offer_state: "offered" | "accepted" | "declined" | "withdrawn"
       release_reason:
         | "removed_by_leader"
@@ -2637,6 +2672,7 @@ export const Constants = {
         "day_admin_confirmed",
         "day_approved",
         "day_awaiting_review",
+        "account_deletion_requested",
       ],
       offer_state: ["offered", "accepted", "declined", "withdrawn"],
       release_reason: [

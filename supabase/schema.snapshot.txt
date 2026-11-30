@@ -2,7 +2,7 @@ enum   app_role = admin,arbetsledare,arbetare
 enum   assignment_source = handplockad,forval,oppen,manuell,snabb,ledare
 enum   confirmation_source = leader,bristsurvey,worker_ansvarig,ingen_ledare,snabb
 enum   day_stage = leader_confirmed,admin_confirmed
-enum   notification_kind = shift_deleted,shift_offered,day_unconfirmed,day_flagged,leader_replaced,pass_closed,snabb_review,day_admin_confirmed,day_approved,day_awaiting_review
+enum   notification_kind = shift_deleted,shift_offered,day_unconfirmed,day_flagged,leader_replaced,pass_closed,snabb_review,day_admin_confirmed,day_approved,day_awaiting_review,account_deletion_requested
 enum   offer_state = offered,accepted,declined,withdrawn
 enum   release_reason = removed_by_leader,replaced_by_snabb,shift_deleted,absent_at_confirmation,account_paused,no_workers_left,closed_early
 enum   review_action = approved,rejected
@@ -17,6 +17,9 @@ column account.id uuid NOT NULL
 column account.role app_role NOT NULL DEFAULT 'arbetare'::app_role
 column account.super_admin boolean NOT NULL DEFAULT false
 column account.tenant_id uuid NOT NULL DEFAULT app.current_tenant_id()
+column account_deletion_request.account_id uuid NOT NULL
+column account_deletion_request.requested_at timestamp with time zone NOT NULL DEFAULT now()
+column account_deletion_request.tenant_id uuid NOT NULL
 column account_directory.active boolean
 column account_directory.avatar_path text
 column account_directory.email text
@@ -331,6 +334,9 @@ constr account FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
 constr account FOREIGN KEY (tenant_id) REFERENCES tenant(id)
 constr account PRIMARY KEY (id)
 constr account UNIQUE (id, tenant_id)
+constr account_deletion_request FOREIGN KEY (account_id, tenant_id) REFERENCES account(id, tenant_id) ON DELETE CASCADE
+constr account_deletion_request FOREIGN KEY (tenant_id) REFERENCES tenant(id)
+constr account_deletion_request PRIMARY KEY (account_id)
 constr analytics_event CHECK (((duration_ms >= 0) AND (duration_ms <= 86400000)))
 constr analytics_event CHECK (((kind = 'screen_exit'::text) OR (duration_ms IS NULL)))
 constr analytics_event CHECK (((kind = 'tap'::text) = ((element IS NOT NULL) AND (x IS NOT NULL) AND (y IS NOT NULL) AND (vw IS NOT NULL) AND (vh IS NOT NULL) AND (scroll_y IS NOT NULL))))
@@ -509,6 +515,7 @@ constr worker FOREIGN KEY (tenant_id) REFERENCES tenant(id)
 constr worker PRIMARY KEY (id)
 constr worker UNIQUE (account_id)
 constr worker UNIQUE (id, tenant_id)
+index  CREATE INDEX account_deletion_request_tenant ON public.account_deletion_request USING btree (tenant_id)
 index  CREATE INDEX account_tenant ON public.account USING btree (tenant_id)
 index  CREATE INDEX analytics_event_screen ON public.analytics_event USING btree (screen, role, kind)
 index  CREATE INDEX analytics_event_window ON public.analytics_event USING btree (kind, received_at)
@@ -553,6 +560,7 @@ index  CREATE INDEX tilldelning_tenant ON public.tilldelning USING btree (tenant
 index  CREATE INDEX tilldelning_worker_idx ON public.tilldelning USING btree (worker_id)
 index  CREATE INDEX worker_active_idx ON public.worker USING btree (id) WHERE (deleted_at IS NULL)
 index  CREATE INDEX worker_tenant ON public.worker USING btree (tenant_id)
+index  CREATE UNIQUE INDEX account_deletion_request_pkey ON public.account_deletion_request USING btree (account_id)
 index  CREATE UNIQUE INDEX account_id_tenant_key ON public.account USING btree (id, tenant_id)
 index  CREATE UNIQUE INDEX account_pkey ON public.account USING btree (id)
 index  CREATE UNIQUE INDEX analytics_event_pkey ON public.analytics_event USING btree (id)
@@ -592,6 +600,7 @@ index  CREATE UNIQUE INDEX worker_id_tenant_key ON public.worker USING btree (id
 index  CREATE UNIQUE INDEX worker_pkey ON public.worker USING btree (id)
 policy account.account_admin_write [ALL] USING((app.in_tenant(tenant_id) AND app.is_admin())) CHECK((app.in_tenant(tenant_id) AND app.is_admin()))
 policy account.account_self_or_admin_select [SELECT] USING(((id = ( SELECT auth.uid() AS uid)) OR (app.in_tenant(tenant_id) AND app.is_admin()))) CHECK(-)
+policy account_deletion_request.account_deletion_request_select [SELECT] USING((app.in_tenant(tenant_id) AND ((account_id = ( SELECT auth.uid() AS uid)) OR app.is_admin()))) CHECK(-)
 policy analytics_event.analytics_event_insert [INSERT] USING(-) CHECK((app.in_tenant(tenant_id) AND COALESCE((role = app."current_role"()), false) AND (NOT app.is_super_admin())))
 policy arbetsdagbok.arbetsdagbok_admin [ALL] USING((app.in_tenant(tenant_id) AND app.is_admin())) CHECK((app.in_tenant(tenant_id) AND app.is_admin()))
 policy bolag_settings.bolag_settings_insert [INSERT] USING(-) CHECK((app.in_tenant(tenant_id) AND app.is_admin()))
@@ -653,6 +662,7 @@ policy worker.worker_admin_insert [INSERT] USING(-) CHECK((app.in_tenant(tenant_
 policy worker.worker_self_or_admin_select [SELECT] USING((app.in_tenant(tenant_id) AND ((account_id = ( SELECT auth.uid() AS uid)) OR app.is_admin()))) CHECK(-)
 policy worker.worker_self_profile_update [UPDATE] USING((app.in_tenant(tenant_id) AND ((account_id = ( SELECT auth.uid() AS uid)) OR app.is_admin()))) CHECK((app.in_tenant(tenant_id) AND ((account_id = ( SELECT auth.uid() AS uid)) OR app.is_admin())))
 rls    account enabled=t
+rls    account_deletion_request enabled=t
 rls    analytics_event enabled=t
 rls    arbetsdagbok enabled=t
 rls    bolag_settings enabled=t
@@ -782,7 +792,7 @@ func   app.tg_headcount_guard() md5=f670cf086f1ab865d3d818b75225c070
 func   app.tg_last_admin_guard() md5=44de8af11b6ff9528d320c169c3aee34
 func   app.tg_no_overlapping_assignment() md5=a6917b75c0aeecbf8fd19916a862ae79
 func   app.tg_notification_only_read() md5=e4d55d7a1adb07bd1bc95982a83a5b34
-func   app.tg_notification_push() md5=4336d9d781a0171f636de2343d4253b0
+func   app.tg_notification_push() md5=ddf3c9066b345db2fe0b48a1ff592b86
 func   app.tg_notify_day_admin_confirmed() md5=ccb9359e62bd6af58d7c85f1b648e2ec
 func   app.tg_notify_day_approved() md5=157b081bf1d723ca5feadcd7a52535d3
 func   app.tg_notify_day_awaiting_review() md5=2f14bb58aef2d4f0ff76c2e8b72c43ab
@@ -1030,6 +1040,7 @@ func   public.register_push_token(p_token text, p_platform text) md5=6cd95f26b80
 func   public.reject_day(p_project uuid, p_work_date date, p_note text) md5=5e4ec66b9ad25be694015c2db8afa0d2
 func   public.release_assignment(p_tilldelning uuid, p_reason release_reason) md5=31d9dbd6079a9529e785435d07a54b3c
 func   public.replace_leader(p_tilldelning uuid, p_worker uuid) md5=f0ffb66be2966bab6e496b2e75af2a65
+func   public.request_account_deletion() md5=ab87bbb329137ad71b1774b754b16c98
 func   public.stamp(p_tilldelning uuid, p_kind stamp_kind) md5=97d3531b1a07a55dd4fdbb4c2e9384b1
 func   public.swap_leaders(p_a uuid, p_b uuid) md5=63d79721d463aaa47add556da3014287
 func   public.swap_partners(p_tilldelning uuid) md5=25e16eee9af3a9571a01c1b718a824eb
@@ -1040,6 +1051,8 @@ func   public.ts_dist(timestamp without time zone, timestamp without time zone) 
 func   public.tstz_dist(timestamp with time zone, timestamp with time zone) md5=d9abd396677b459458fae044fa46f4b1
 func   public.uncancel_shift(p_tilldelning uuid) md5=0684e97c927d9e20a9feb0a0d4563fbe
 grant  DELETE on account to authenticated
+grant  DELETE on account_deletion_request to anon
+grant  DELETE on account_deletion_request to authenticated
 grant  DELETE on account_directory to authenticated
 grant  DELETE on arbetsdagbok to authenticated
 grant  DELETE on arbetsledare_roster to anon
@@ -1076,6 +1089,8 @@ grant  DELETE on tilldelning to authenticated
 grant  DELETE on worker to authenticated
 grant  DELETE on worker_roster to authenticated
 grant  INSERT on account to authenticated
+grant  INSERT on account_deletion_request to anon
+grant  INSERT on account_deletion_request to authenticated
 grant  INSERT on account_directory to authenticated
 grant  INSERT on analytics_event to authenticated
 grant  INSERT on arbetsdagbok to authenticated
@@ -1115,6 +1130,8 @@ grant  INSERT on tilldelning to authenticated
 grant  INSERT on worker to authenticated
 grant  INSERT on worker_roster to authenticated
 grant  REFERENCES on account to authenticated
+grant  REFERENCES on account_deletion_request to anon
+grant  REFERENCES on account_deletion_request to authenticated
 grant  REFERENCES on account_directory to authenticated
 grant  REFERENCES on arbetsdagbok to authenticated
 grant  REFERENCES on arbetsledare_roster to anon
@@ -1151,6 +1168,8 @@ grant  REFERENCES on tilldelning to authenticated
 grant  REFERENCES on worker to authenticated
 grant  REFERENCES on worker_roster to authenticated
 grant  SELECT on account to authenticated
+grant  SELECT on account_deletion_request to anon
+grant  SELECT on account_deletion_request to authenticated
 grant  SELECT on account_directory to authenticated
 grant  SELECT on arbetsdagbok to authenticated
 grant  SELECT on arbetsledare_roster to anon
@@ -1190,6 +1209,8 @@ grant  SELECT on tilldelning to authenticated
 grant  SELECT on worker to authenticated
 grant  SELECT on worker_roster to authenticated
 grant  TRIGGER on account to authenticated
+grant  TRIGGER on account_deletion_request to anon
+grant  TRIGGER on account_deletion_request to authenticated
 grant  TRIGGER on account_directory to authenticated
 grant  TRIGGER on arbetsdagbok to authenticated
 grant  TRIGGER on arbetsledare_roster to anon
@@ -1226,6 +1247,8 @@ grant  TRIGGER on tilldelning to authenticated
 grant  TRIGGER on worker to authenticated
 grant  TRIGGER on worker_roster to authenticated
 grant  TRUNCATE on account to authenticated
+grant  TRUNCATE on account_deletion_request to anon
+grant  TRUNCATE on account_deletion_request to authenticated
 grant  TRUNCATE on account_directory to authenticated
 grant  TRUNCATE on arbetsdagbok to authenticated
 grant  TRUNCATE on arbetsledare_roster to anon
@@ -1262,6 +1285,8 @@ grant  TRUNCATE on tilldelning to authenticated
 grant  TRUNCATE on worker to authenticated
 grant  TRUNCATE on worker_roster to authenticated
 grant  UPDATE on account to authenticated
+grant  UPDATE on account_deletion_request to anon
+grant  UPDATE on account_deletion_request to authenticated
 grant  UPDATE on account_directory to authenticated
 grant  UPDATE on arbetsdagbok to authenticated
 grant  UPDATE on arbetsledare_roster to anon
@@ -1349,7 +1374,7 @@ funcdef app.tg_headcount_guard() security=definer volatile=volatile config=searc
 funcdef app.tg_last_admin_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=f9a6ea23232f35f31ae9e9526fbf6833
 funcdef app.tg_no_overlapping_assignment() security=definer volatile=volatile config=search_path="" returns=trigger md5=7f643813676d0a9e142f3a2b7eddc74d
 funcdef app.tg_notification_only_read() security=invoker volatile=volatile config=search_path="" returns=trigger md5=b4402923e8fce70cf6de4b770ee6fdf5
-funcdef app.tg_notification_push() security=definer volatile=volatile config=search_path="" returns=trigger md5=b3d57130418def730a23a3b0062e7432
+funcdef app.tg_notification_push() security=definer volatile=volatile config=search_path="" returns=trigger md5=121b6057001f79fecc6637150fe0e51f
 funcdef app.tg_notify_day_admin_confirmed() security=definer volatile=volatile config=search_path="" returns=trigger md5=321ce9cfee5e64e604839a0f888710f4
 funcdef app.tg_notify_day_approved() security=definer volatile=volatile config=search_path="" returns=trigger md5=27bacd102fa9e6aed293c872026bdcd5
 funcdef app.tg_notify_day_awaiting_review() security=definer volatile=volatile config=search_path="" returns=trigger md5=01c17fe96a9b3f40a8ef10a880a5ecdb
@@ -1597,6 +1622,7 @@ funcdef public.register_push_token(p_token text, p_platform text) security=defin
 funcdef public.reject_day(p_project uuid, p_work_date date, p_note text) security=invoker volatile=volatile config=search_path="" returns=void md5=fb9d34f928f24f4f4c11265c0f5f9a28
 funcdef public.release_assignment(p_tilldelning uuid, p_reason release_reason) security=definer volatile=volatile config=search_path="" returns=TABLE(reopened boolean, filled integer, offered integer) md5=f806294614c82cac7a08d964eea01fcc
 funcdef public.replace_leader(p_tilldelning uuid, p_worker uuid) security=definer volatile=volatile config=search_path="" returns=void md5=4891a709fadf5c63809f68ac4209441f
+funcdef public.request_account_deletion() security=definer volatile=volatile config=search_path="" returns=text md5=a6d70f7624ed51d1e4d2adf8235be137
 funcdef public.stamp(p_tilldelning uuid, p_kind stamp_kind) security=definer volatile=volatile config=search_path="" returns=timestamp with time zone md5=b9d07c637a746fd64a0d044b33116177
 funcdef public.swap_leaders(p_a uuid, p_b uuid) security=definer volatile=volatile config=search_path="" returns=void md5=6a699de48f80a6e6a41ea010c41406ca
 funcdef public.swap_partners(p_tilldelning uuid) security=definer volatile=stable config=search_path="" returns=jsonb md5=cd9c68b70c37b62db3da621c3f78122a
@@ -1894,6 +1920,7 @@ grantfn public.register_push_token(p_token text, p_platform text) EXECUTE=authen
 grantfn public.reject_day(p_project uuid, p_work_date date, p_note text) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.release_assignment(p_tilldelning uuid, p_reason release_reason) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.replace_leader(p_tilldelning uuid, p_worker uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
+grantfn public.request_account_deletion() EXECUTE=authenticated,service_role
 grantfn public.stamp(p_tilldelning uuid, p_kind stamp_kind) EXECUTE=authenticated,service_role
 grantfn public.swap_leaders(p_a uuid, p_b uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.swap_partners(p_tilldelning uuid) EXECUTE=PUBLIC,anon,authenticated,service_role

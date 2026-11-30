@@ -9,6 +9,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, type Role } from "@/lib/account";
 import { removeAvatar, signAvatar, uploadAvatar } from "@/lib/avatar";
 import { fel } from "@/lib/fel";
+import { RaderaKonto } from "@/components/radera-konto";
 
 /**
  * ETT konto, hela vägen -- identity, role, personal details and the face.
@@ -499,6 +500,12 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
           </p>
         )}
       </div>
+
+      {/* Radera mitt konto on your own account (App Store 5.1.1(v)); on
+          somebody else's, the admin is shown that they asked. */}
+      {target && (
+        <RaderaKonto accountId={target} isSelf={isSelf} isAdmin={isAdmin} name={row.name} />
+      )}
 
       {/* Pausing is the last thing on the screen and nowhere near Spara. It is
           not an edit to this person's details -- it takes every shift they have

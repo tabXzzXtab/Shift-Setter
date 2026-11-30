@@ -334,6 +334,49 @@ const CONTROLS = [
    "using (owner_id = (select auth.uid())) with check (true)",
    "PERSONAL.cannot_create_in_another_name"],
 
+  ["radera mitt konto -- only admins are told",
+   // The role filter gone: every active account in the company hears that a
+   // colleague asked to be deleted.
+   perturbIn("public.request_account_deletion()",
+             "and a.role       = 'admin'", "and true"),
+   "DELREQ.only_admins_are_told"],
+
+  ["radera mitt konto -- only the person's own company is told",
+   // The tenancy filter gone: Suite Klient AB's admins are admins too, so
+   // they hear about a request in a company they have nothing to do with.
+   perturbIn("public.request_account_deletion()",
+             "where a.tenant_id  = v_tenant", "where true"),
+   "DELREQ.another_company_is_not_told"],
+
+  ["radera mitt konto -- asking twice wakes nobody twice",
+   // The early return gone: the second call falls through and notifies the
+   // admins again.
+   perturbIn("public.request_account_deletion()",
+             "if not found then", "if false then"),
+   "DELREQ.asking_twice_says_so"],
+
+  ["radera mitt konto -- a colleague cannot read the request",
+   "drop policy account_deletion_request_select on public.account_deletion_request; " +
+   "create policy account_deletion_request_select on public.account_deletion_request " +
+   "for select using (true)",
+   "DELREQ.colleague_cannot_read"],
+
+  ["radera mitt konto -- another company's admin cannot read the request",
+   // in_tenant() taken out of the read policy, the admin half left: an admin
+   // of ANY company then reads every company's requests.
+   "drop policy account_deletion_request_select on public.account_deletion_request; " +
+   "create policy account_deletion_request_select on public.account_deletion_request " +
+   "for select using (account_id = (select auth.uid()) or app.is_admin())",
+   "DELREQ.another_company_admin_cannot_read"],
+
+  ["radera mitt konto -- nobody writes a request directly",
+   // A write grant and a permissive insert policy: the two things whose
+   // absence keeps the RPC the only way in.
+   "grant insert on public.account_deletion_request to authenticated; " +
+   "create policy account_deletion_request_insert on public.account_deletion_request " +
+   "for insert with check (true)",
+   "DELREQ.no_direct_write"],
+
   ["personlig kalender -- a reminder is one of the five the form offers",
    // Without the constraint a phone would be handed an offset no screen can
    // show, and the ärende would remind at a time nobody chose.

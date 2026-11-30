@@ -6499,4 +6499,118 @@ $$, 'DELPROJ.running_still_refuses');
 reset role;
 
 
+-- ============================================================================
+-- RADERA MITT KONTO -- a request to the company's admins, not a deletion
+--
+-- request_account_deletion() files one row for the CALLER and tells every
+-- active admin of the caller's own company. Driven as the real roles: the
+-- table has no write policy at all, so the RPC is the only way in.
+-- ============================================================================
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w1'));
+select pg_temp.ok(
+  public.request_account_deletion() = 'sent',
+  'DELREQ.request_is_filed',
+  'an arbetare can ask, from inside the app, for their account to be deleted');
+reset role;
+
+select pg_temp.ok(
+  (select r.tenant_id = a.tenant_id
+   from public.account_deletion_request r
+   join public.account a on a.id = r.account_id
+   where r.account_id = (select v from fx where k = 'w1')),
+  'DELREQ.request_carries_the_accounts_tenant',
+  'the request belongs to the tenancy of the account it is about');
+
+select pg_temp.ok(
+  (select count(*) from public.notification
+   where account_id = (select v from fx where k = 'admin')
+     and kind = 'account_deletion_requested'
+     and payload ->> 'account_id' = (select v from fx where k = 'w1')::text) = 1,
+  'DELREQ.admins_are_told',
+  'the company''s admin gets one notification naming the account');
+
+select pg_temp.ok(
+  not exists (
+    select 1 from public.notification n
+    join public.account a on a.id = n.account_id
+    where n.kind = 'account_deletion_requested'
+      and n.payload ->> 'account_id' = (select v from fx where k = 'w1')::text
+      and a.role <> 'admin'),
+  'DELREQ.only_admins_are_told',
+  'no arbetare or arbetsledare is told that a colleague asked to be deleted');
+
+select pg_temp.ok(
+  not exists (
+    select 1 from public.notification n
+    where n.kind = 'account_deletion_requested'
+      and n.payload ->> 'account_id' = (select v from fx where k = 'w1')::text
+      and n.tenant_id <> (select tenant_id from public.account
+                          where id = (select v from fx where k = 'w1'))),
+  'DELREQ.another_company_is_not_told',
+  'an admin of another company never hears about this one''s request');
+
+-- Asking twice is one request, and the admins are not woken twice.
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w1'));
+select pg_temp.ok(
+  public.request_account_deletion() = 'already_sent',
+  'DELREQ.asking_twice_says_so',
+  'a second request is answered as already sent');
+reset role;
+select pg_temp.ok(
+  (select count(*) from public.notification
+   where kind = 'account_deletion_requested'
+     and payload ->> 'account_id' = (select v from fx where k = 'w1')::text
+     and account_id = (select v from fx where k = 'admin')) = 1,
+  'DELREQ.asking_twice_is_quiet',
+  'the second request tells nobody again');
+
+-- Who reads it: the person, and their own company's admins. RLS filters,
+-- it does not raise, so these assert on counts.
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w1'));
+select pg_temp.ok(
+  (select count(*) from public.account_deletion_request) = 1,
+  'DELREQ.the_person_sees_their_own',
+  'the person who asked can see that they did');
+reset role;
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.ok(
+  (select count(*) from public.account_deletion_request
+   where account_id = (select v from fx where k = 'w1')) = 1,
+  'DELREQ.the_admin_sees_it',
+  'the company''s admin can see the request on the account');
+reset role;
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w2'));
+select pg_temp.ok(
+  (select count(*) from public.account_deletion_request) = 0,
+  'DELREQ.colleague_cannot_read',
+  'a colleague cannot see that somebody asked to be deleted');
+reset role;
+
+set local role authenticated;
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777a');
+select pg_temp.ok(
+  (select count(*) from public.account_deletion_request) = 0,
+  'DELREQ.another_company_admin_cannot_read',
+  'an admin of another company cannot see this company''s requests');
+reset role;
+
+-- Nobody writes the table directly, not even about themselves: the RPC is
+-- the only way in, and it can only ever name the caller.
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w2'));
+select pg_temp.rejects($$
+  insert into public.account_deletion_request (account_id, tenant_id)
+  values ((select v from fx where k = 'leaderA'),
+          (select tenant_id from public.account where id = (select v from fx where k = 'w2')))
+$$, 'DELREQ.no_direct_write');
+reset role;
+
 select pg_temp.ok(true, 'SUITE.complete', 'every assertion passed');
