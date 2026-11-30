@@ -1,4 +1,5 @@
-// Draws the iOS app icon and launch splash from assets/native/icon-source.png.
+// Draws the iOS and Android app icons and launch splashes from
+// assets/native/icon-source.png.
 //
 //   node scripts/native-assets.mjs
 //
@@ -6,9 +7,10 @@
 // around it, on transparency. iOS wants neither -- it masks its own corners
 // and refuses an icon with an alpha channel -- so the clock is lifted out of
 // the tile and drawn onto a flat, full-bleed square of the tile's own colour.
-// Rerun after `npx cap add ios`, which writes Capacitor's placeholder images.
+// Rerun after `npx cap add ios` or `add android`, which write Capacitor's
+// placeholder images.
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
 const SRC = "assets/native/icon-source.png";
@@ -113,4 +115,75 @@ function opaquePng(canvas) {
   }
 }
 
-console.log("icon and splash written");
+// ---------------------------------------------------------------------------
+// Android. PNGs may carry alpha here, so the canvas encoder is used as is.
+// ---------------------------------------------------------------------------
+const RES = "android/app/src/main/res";
+// The clock's radius as a share of the iOS icon, so both read the same.
+const ICON_R = (CLOCK.r * (1024 / TILE.size)) / 1024;
+
+if (existsSync(RES)) {
+  const density = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+  for (const [d, k] of Object.entries(density)) {
+    const dir = `${RES}/mipmap-${d}`;
+
+    // Legacy square icon, for launchers without adaptive icons.
+    {
+      const size = Math.round(48 * k);
+      const c = createCanvas(size, size);
+      const ctx = c.getContext("2d");
+      ground(ctx, size);
+      clock(ctx, size / 2, size / 2, size * ICON_R);
+      writeFileSync(`${dir}/ic_launcher.png`, c.toBuffer("image/png"));
+    }
+    // Round icon: the same, cut to a circle.
+    {
+      const size = Math.round(48 * k);
+      const c = createCanvas(size, size);
+      const ctx = c.getContext("2d");
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.clip();
+      ground(ctx, size);
+      ctx.restore();
+      clock(ctx, size / 2, size / 2, size * ICON_R);
+      writeFileSync(`${dir}/ic_launcher_round.png`, c.toBuffer("image/png"));
+    }
+    // Adaptive foreground, 108dp with a transparent ground. The launcher masks
+    // it to any shape and only the central 66dp circle is safe, so the clock
+    // stays inside 0.29 of the width (33/108 = 0.31 is the edge).
+    {
+      const size = Math.round(108 * k);
+      const c = createCanvas(size, size);
+      clock(c.getContext("2d"), size / 2, size / 2, size * 0.29);
+      writeFileSync(`${dir}/ic_launcher_foreground.png`, c.toBuffer("image/png"));
+    }
+  }
+
+  // The adaptive icon's background: the tile's colour.
+  writeFileSync(
+    `${RES}/values/ic_launcher_background.xml`,
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">${GROUND.toUpperCase()}</color>
+</resources>
+`,
+  );
+
+  // Splashes, every size Capacitor generated, the clock centred on the ground.
+  const splashDirs = readdirSync(RES).filter((d) => d === "drawable" || d.startsWith("drawable-land-") || d.startsWith("drawable-port-"));
+  for (const d of splashDirs) {
+    const file = `${RES}/${d}/splash.png`;
+    if (!existsSync(file)) continue;
+    const img = await loadImage(file);
+    const c = createCanvas(img.width, img.height);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = GROUND;
+    ctx.fillRect(0, 0, img.width, img.height);
+    clock(ctx, img.width / 2, img.height / 2, Math.min(img.width, img.height) * 0.17);
+    writeFileSync(file, opaquePng(c));
+  }
+}
+
+console.log("icons and splashes written");
