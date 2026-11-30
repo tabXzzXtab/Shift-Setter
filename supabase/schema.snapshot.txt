@@ -766,10 +766,9 @@ func   app.require_super_admin() md5=e00d806a6aba2a1adabbe654677313b4
 func   app.sees_personal_event(p_event uuid) md5=feda599a5891e5e7c8ed2d8f4a2c7e92
 func   app.stockholm_today() md5=8b086d188d946a11d35cafa583ec6465
 func   app.svensk_datum(p_date date) md5=00a51bc9770d7412bdb3c51b62afc154
-func   app.sync_leader_day(p_project uuid, p_date date) md5=fdfa86e5df28983f095da5f7d84414a5
 func   app.take_leader_off(p_tilldelning uuid) md5=a6cec3a6842e253b2c4fa868f68e1b7a
 func   app.tg_account_pause() md5=00172728bd0502a02a550a4a1e0cfdc9
-func   app.tg_account_unpause() md5=5796a885a774351e6d2b1d4f46170343
+func   app.tg_account_unpause() md5=439ce34f7bdb318b0ecc1ff5bb0d418c
 func   app.tg_arbetsdagbok_guard() md5=7f057dbe06f84893c079302373dc7324
 func   app.tg_assignment_write_guard() md5=f881334e120d8c970a332cb2e581f32b
 func   app.tg_block_guard() md5=b26fbbab450281b7deb537ec3212c1bd
@@ -1334,10 +1333,9 @@ funcdef app.require_super_admin() security=definer volatile=stable config=search
 funcdef app.sees_personal_event(p_event uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=d176610d4998c718f7ec6185e3d13202
 funcdef app.stockholm_today() security=invoker volatile=stable config=search_path="" returns=date md5=76e7c1b17d8f90c0488b5594beb49d8c
 funcdef app.svensk_datum(p_date date) security=invoker volatile=immutable config=search_path="" returns=text md5=25567f618b1ad12f24b3478d8bf4cb80
-funcdef app.sync_leader_day(p_project uuid, p_date date) security=definer volatile=volatile config=search_path="" returns=void md5=661226988d7bba6d6acbc6aedcdf04c8
 funcdef app.take_leader_off(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=tilldelning md5=28db841ca30bdf3df3bad4cc9a5297f7
 funcdef app.tg_account_pause() security=definer volatile=volatile config=search_path="" returns=trigger md5=2cf24bf99e87cbaf959ac4e7591a222b
-funcdef app.tg_account_unpause() security=definer volatile=volatile config=search_path="" returns=trigger md5=0b206fd1e9f0b904a7e08495618acc0f
+funcdef app.tg_account_unpause() security=definer volatile=volatile config=search_path="" returns=trigger md5=f508d681ccaac20d606b0330f782e55b
 funcdef app.tg_arbetsdagbok_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=66b794ef65929ac0c59a1b30052c59dc
 funcdef app.tg_assignment_write_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=1f38f1a6ba7a0e8238ba37cdac90b467
 funcdef app.tg_block_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=0e76010ffcdaf3fc0d74b36f0eff898f
@@ -1632,7 +1630,6 @@ grantfn app.require_super_admin() EXECUTE=authenticated
 grantfn app.sees_personal_event(p_event uuid) EXECUTE=PUBLIC,authenticated
 grantfn app.stockholm_today() EXECUTE=authenticated
 grantfn app.svensk_datum(p_date date) EXECUTE=(none)
-grantfn app.sync_leader_day(p_project uuid, p_date date) EXECUTE=PUBLIC,authenticated
 grantfn app.take_leader_off(p_tilldelning uuid) EXECUTE=PUBLIC,authenticated
 grantfn app.tg_account_pause() EXECUTE=PUBLIC,authenticated
 grantfn app.tg_account_unpause() EXECUTE=PUBLIC,authenticated
