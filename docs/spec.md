@@ -811,7 +811,7 @@ That block is the entire enforcement mechanism. The admin needs the document; on
 
 **This reverses the in-app-only decision in Section 6.** That decision was never about whether push was wanted — a worker whose Tuesday shift is deleted on Monday evening should not find out when they next open the app. It was about there being nothing to send from. Three things closed that gap, and none of them is a server:
 
-- The app now ships inside a **Capacitor shell** as well as at `app.bellaserviceab.se`, so there is a handset with an OS-level notification tray to wake.
+- The app now ships inside a **Capacitor shell** as well as at `urkoll.se`, so there is a handset with an OS-level notification tray to wake.
 - The FCM credential lives in a **Supabase Edge Function**, which is where server-side secrets were always allowed to live.
 - **pg_net** lets Postgres make an outbound HTTP request, so a database event can call that function. There is still no cron and no polling: the database notices the event because it is the thing the event happens to. This is the half still to land — see below.
 
@@ -1043,6 +1043,14 @@ deliberately, and nothing does it for you.
 **Kept indefinitely.** There is no retention and nothing prunes the table; no cron exists to do it. Roughly 100–300 rows per person per active day.
 
 **A company with one admin makes "admin" one person.** Worth remembering when reading a single company's numbers.
+
+## 6f. The native shell
+
+**The iOS and Android apps ship the build; they do not load the website.** `capacitor.config.ts` has no `server.url`: the WebView serves the same static export GitHub Pages serves, copied in by `npx cap sync`. App Store guideline 4.2 rejects a shell whose only content is a remote site. The price is that a web deploy no longer updates installed copies — a release is a store build.
+
+- **Deep paths.** The WebView answers every path without a file extension with the ROOT `index.html`. So the root page, rendered anywhere but `/`, hands the address to the client router (`NativeRouteRestore`) and renders nothing meanwhile. A path that does not exist goes home on its second attempt instead of looping. On the website the root page only ever renders at `/`, and this is inert.
+- **Links that leave the phone** — the password-reset address, a login link handed to a new worker — are built from `https://urkoll.se`, never from `window.location`, which on a phone is `capacitor://localhost`.
+- Supabase is unchanged: PostgREST and every Edge Function answer any origin.
 
 ## 7. Landing pages and navigation
 

@@ -1,11 +1,13 @@
 import { AuthGate } from "@/components/auth-gate";
 import { Home } from "@/components/home";
+import { NativeRouteRestore } from "@/components/native-route-restore";
 
 export default function Page() {
   return (
-    <AuthGate>
-      <Home />
-    </AuthGate>
+    <NativeRouteRestore>
+      <AuthGate>
+        <Home />
+      </AuthGate>
+    </NativeRouteRestore>
   );
 }
-

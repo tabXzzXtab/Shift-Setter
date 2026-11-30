@@ -7,6 +7,7 @@ import {
 } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
+import { shareableOrigin } from "@/lib/native";
 
 export type CreatedWorker = { worker_id: string; name: string; email: string };
 
@@ -78,7 +79,7 @@ export function NyArbetareForm({
   /** The app's own front door, which is where the worker has to arrive. */
   function loginLink() {
     const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-    return typeof window === "undefined" ? `${base}/` : `${window.location.origin}${base}/`;
+    return typeof window === "undefined" ? `${base}/` : `${shareableOrigin()}${base}/`;
   }
 
   function credentialBlock(pw: string) {

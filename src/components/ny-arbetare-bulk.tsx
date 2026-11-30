@@ -6,6 +6,7 @@ import {
 } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
+import { shareableOrigin } from "@/lib/native";
 
 type Role = "arbetare" | "arbetsledare" | "admin";
 
@@ -35,7 +36,7 @@ function generatePassword(): string {
 
 function loginLink(): string {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  return typeof window === "undefined" ? `${base}/` : `${window.location.origin}${base}/`;
+  return typeof window === "undefined" ? `${base}/` : `${shareableOrigin()}${base}/`;
 }
 
 function credentialBlock(acc: CreatedAccount): string {

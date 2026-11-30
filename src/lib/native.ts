@@ -1,0 +1,26 @@
+import { Capacitor } from "@capacitor/core";
+
+/**
+ * The public address of the web app.
+ *
+ * Inside the native shell window.location.origin is capacitor://localhost
+ * (iOS) or https://localhost (Android): an address that exists only inside
+ * that one phone. Anything that leaves the device -- a password-reset link,
+ * a login link texted to a new worker -- must name the website instead.
+ */
+export const PUBLIC_ORIGIN = "https://urkoll.se";
+
+/** True inside the iOS or Android shell, false in every browser. */
+export function isNative(): boolean {
+  return Capacitor.isNativePlatform();
+}
+
+/**
+ * The origin to put in a link somebody else will open. The browser's own
+ * origin on the web (so a preview or localhost build links to itself), the
+ * public site on a phone.
+ */
+export function shareableOrigin(): string {
+  if (typeof window === "undefined") return PUBLIC_ORIGIN;
+  return isNative() ? PUBLIC_ORIGIN : window.location.origin;
+}

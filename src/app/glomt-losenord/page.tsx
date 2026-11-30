@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { shareableOrigin } from "@/lib/native";
 import {
   Card, PrimaryButton, SecondaryButton, SoftField, SoftInput, SoftNotice,
   SoftScreen, SoftDone,
@@ -54,7 +55,7 @@ export default function GlomtLosenordPage() {
           },
           body: JSON.stringify({
             email: email.trim(),
-            redirectTo: `${window.location.origin}${BASE_PATH}/aterstall-losenord/`,
+            redirectTo: `${shareableOrigin()}${BASE_PATH}/aterstall-losenord/`,
           }),
         },
       );

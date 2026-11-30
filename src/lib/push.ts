@@ -13,9 +13,8 @@ import { getSupabase } from "./supabase/client";
  *
  * EVERY FUNCTION IS A NO-OP IN A BROWSER, and that is not defensive
  * programming -- it is the app's actual shape. The same build serves
- * app.bellaserviceab.se and loads inside the Capacitor shell (capacitor.config
- * .ts points the WebView at that origin), so every one of these runs on the
- * web far more often than on a phone. @capacitor/push-notifications has no web
+ * urkoll.se and ships bundled inside the Capacitor shell, so every one of
+ * these runs on the web far more often than on a phone. @capacitor/push-notifications has no web
  * implementation at all: calling register() there throws "not implemented",
  * which would be an unhandled rejection on the worker's home screen for the
  * majority of users. So the platform check comes first, every time.
