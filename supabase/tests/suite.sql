@@ -809,6 +809,14 @@ from public.worker w join fx on fx.v = w.account_id where fx.k = 'w2';
 
 set local role authenticated;
 
+-- The day's confirmer. Under the ledare model of 2026-11-05 membership no
+-- longer puts leaderA on the day; the admin does, through the same route the
+-- Dag-panel's Tilldela arbetsledare uses. BRIST.leader_hours_from_the_envelope
+-- reads this row's figure at the end of the suite.
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('cccccccc-0000-0000-0000-000000000005',
+                                  (select id from wid where k = 'leaderA'));
+
 -- The stamps are set as the leader, not as the owner: to anyone who is not
 -- staff the evidence trigger replaces a supplied stamp with now(), which is
 -- exactly right and which silently made this fixture a zero-hour span the
@@ -2289,6 +2297,13 @@ values
 -- A worker in ANOTHER company (Suite Klient AB, above), free on the same day.
 -- avboka_pass is SECURITY DEFINER, so RLS cannot hide them: only the
 -- function's own tenant condition can (QA 2026-11-28, invariant 12).
+--
+-- Written with NO acting user, like the fixtures at the top: the claims an
+-- earlier act_as left behind are cleared first. Otherwise the caller's tenant
+-- is in play while another company's rows are written, and the control that
+-- tests tenant derivation dies here on a foreign key instead of reaching
+-- TENANT.derives_from_parent.
+select set_config('request.jwt.claims', '', true);
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
                         email_confirmed_at, created_at, updated_at,
                         raw_app_meta_data, raw_user_meta_data)
@@ -2304,43 +2319,6 @@ values ('77777777-7777-7777-7777-77777777777d', '77777777-7777-7777-7777-7777777
 insert into public.forval (worker_id, work_date, can_work, tenant_id)
 values ('77777777-7777-7777-7777-77777777777d', app.stockholm_today() + 30, true,
         '77777777-7777-7777-7777-777777777777');
-
--- ---- BOLAG SETTINGS: company-wide, admin-written (20261128190000) ---------
--- Inställningar's presets and worker counts. Everyone in the company reads the
--- row; only an admin writes it; another company sees nothing. The outsider is
--- the Suite Klient AB arbetare above -- active, so an empty read is the
--- policy's doing and not a dead account's.
-set local role authenticated;
-select pg_temp.act_as((select v from fx where k = 'admin'));
-insert into public.bolag_settings
-  (preset_1, preset_2, preset_3, workers_1, workers_2, workers_3, workers_4, workers_5, default_workers)
-values (20, 40, 60, 2, 4, 6, 8, 10, 6)
-on conflict (tenant_id) do update set
-  preset_1 = excluded.preset_1, preset_2 = excluded.preset_2, preset_3 = excluded.preset_3,
-  workers_1 = excluded.workers_1, workers_2 = excluded.workers_2, workers_3 = excluded.workers_3,
-  workers_4 = excluded.workers_4, workers_5 = excluded.workers_5,
-  default_workers = excluded.default_workers;
-select pg_temp.ok(
-  (select preset_1 = 20 and workers_5 = 10 and default_workers = 6 from public.bolag_settings),
-  'BOLAG.admin_writes', 'an admin saves the company''s presets and worker counts');
-
-select pg_temp.act_as((select v from fx where k = 'w1'));
-select pg_temp.ok(
-  (select count(*) = 1 and bool_and(preset_2 = 40 and workers_3 = 6) from public.bolag_settings),
-  'BOLAG.colleague_reads', 'an arbetare in the same company reads the same values');
--- RLS filters an UPDATE it refuses to zero rows: asserted on state, not on a raise.
-update public.bolag_settings set preset_1 = 99, workers_5 = 30;
-
-select pg_temp.act_as((select v from fx where k = 'admin'));
-select pg_temp.ok(
-  (select preset_1 = 20 and workers_5 = 10 from public.bolag_settings),
-  'BOLAG.only_admin_writes', 'an arbetare''s update changes nothing');
-
-select pg_temp.act_as('77777777-7777-7777-7777-77777777777c');
-select pg_temp.ok(
-  (select count(*) = 0 from public.bolag_settings),
-  'BOLAG.other_company_cannot_read', 'another company''s user sees no settings row (invariant 12)');
-reset role;
 
 set local role authenticated;
 
@@ -2473,47 +2451,89 @@ select pg_temp.ok(
 reset role;
 
 -- ============================================================================
--- STEP 4b -- the arbetsledare is placed automatically
+-- STEP 4b -- the arbetsledare as the day's confirmer (ledare model, 2026-11-05)
 --
--- The row exists because workers are there. Everything asserted below follows
--- from that one sentence: it appears with the first worker, spans the whole of
--- what the workers span, occupies no slot, and goes when the last of them does.
+-- 20261105120000_no_auto_ledare_self_confirmer replaced auto-placement. Being a
+-- project's arbetsledare no longer puts anyone on its days. An arbetsledare is
+-- placed like any worker (Tilldela, förval, handplocka, an open pass), and the
+-- moment their worker row lands on a project-day that has no confirmer, a
+-- separate source='ledare' row is created for them: the confirmation authority,
+-- its span the envelope of the workers on that project-day, outside headcount.
+-- The admin can move that row to anyone on the day (transfer_confirmation) or
+-- put an arbetsledare on it (admin_assign_leader). The Arbetsdagbok leaves the
+-- confirmer row out (the app's query, not the database -- nothing to assert
+-- here).
 --
--- Runs last, and adds leaderA to project B on the way, so the extra scope
--- cannot reach any assertion above it.
+-- WHAT WENT WITH THE OLD MODEL, deliberately, and is no longer asserted:
+--   envelope_follows_an_edit, busy_leader_not_placed,
+--   released_when_last_worker_leaves, comes_back_when_the_day_does.
+-- Each described the leader_day / leader_day_pass triggers the migration
+-- dropped. sync_leader_day went too (20261130120000); unpausing now restores
+-- only the account's own rows (PAUSE below).
+--
+-- Runs late, and adds leaderA to project B and a second arbetsledare to
+-- project A, so the extra scope cannot reach any assertion above it.
 -- ============================================================================
+
+-- A second arbetsledare on project A, with a worker record: the rule under
+-- test is "one confirmer per project-day", which needs two people who could be.
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at,
+                        raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000000', '22222222-2222-2222-2222-22222222222c',
+        'authenticated', 'authenticated', 'leaderc.projekta@suite.test', '', now(), now(), now(),
+        '{}'::jsonb, '{}'::jsonb);
+insert into public.account (id, role, active)
+values ('22222222-2222-2222-2222-22222222222c', 'arbetsledare', true);
+insert into public.worker (account_id, name, email)
+values ('22222222-2222-2222-2222-22222222222c', 'Leaderc', 'leaderc.projekta@suite.test');
+insert into wid select 'leaderC', w.id from public.worker w
+where w.account_id = '22222222-2222-2222-2222-22222222222c';
+insert into public.project_leader (project_id, account_id)
+values ('aaaaaaaa-0000-0000-0000-00000000000a', '22222222-2222-2222-2222-22222222222c');
 
 insert into public.pass (id, project_id, work_date, start_time, end_time,
                          planned_hours, headcount, created_by)
 values
-  -- +60: one project, two shifts. The envelope must be 06:00 -> 16:00.
+  -- +120: two shifts on project A. The envelope must be 06:00 -> 16:00.
   ('fafafafa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-00000000000a',
    app.stockholm_today() + 120, '07:00', '16:00', 8.00, 1,
    (select v from fx where k = 'leaderA')),
   ('fafafafa-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-00000000000a',
    app.stockholm_today() + 120, '06:00', '14:00', 7.50, 1,
    (select v from fx where k = 'leaderA')),
-  -- +61: leaderA is working as a worker elsewhere that day.
+  -- +121: leaderA works project B as a worker, and is put on project A as its confirmer.
   ('fafafafa-0000-0000-0000-000000000003', 'bbbbbbbb-0000-0000-0000-00000000000b',
    app.stockholm_today() + 121, '08:00', '17:00', 8.00, 1,
    (select v from fx where k = 'leaderB')),
   ('fafafafa-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-00000000000a',
    app.stockholm_today() + 121, '07:00', '16:00', 8.00, 1,
    (select v from fx where k = 'leaderA')),
-  -- +62: both projects have people, and leaderA runs both.
+  -- +122: two arbetsledare work the same project-day.
   ('fafafafa-0000-0000-0000-000000000005', 'aaaaaaaa-0000-0000-0000-00000000000a',
-   app.stockholm_today() + 122, '07:00', '16:00', 8.00, 1,
-   (select v from fx where k = 'leaderA')),
-  ('fafafafa-0000-0000-0000-000000000006', 'bbbbbbbb-0000-0000-0000-00000000000b',
-   app.stockholm_today() + 122, '09:00', '18:00', 8.00, 1,
-   (select v from fx where k = 'leaderB'));
+   app.stockholm_today() + 122, '07:00', '16:00', 8.00, 2,
+   (select v from fx where k = 'leaderA'));
 
+-- ---- workers alone put nobody on the day as confirmer ----------------------
+-- w2 is an arbetare; leaderA leads project A. Under the old model this insert
+-- placed leaderA. Now membership places nobody, and an arbetare never
+-- confirms by being placed.
 insert into public.tilldelning (id, pass_id, worker_id, source)
-values
-  ('fbfbfbfb-0000-0000-0000-000000000001', 'fafafafa-0000-0000-0000-000000000001',
-   (select id from wid where k = 'w1'), 'manuell'),
-  ('fbfbfbfb-0000-0000-0000-000000000002', 'fafafafa-0000-0000-0000-000000000002',
-   (select id from wid where k = 'w2'), 'manuell');
+values ('fbfbfbfb-0000-0000-0000-000000000002', 'fafafafa-0000-0000-0000-000000000002',
+        (select id from wid where k = 'w2'), 'manuell');
+
+select pg_temp.ok(
+  (select count(*) from public.tilldelning t
+   where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+     and t.work_date = app.stockholm_today() + 120
+     and t.source = 'ledare') = 0,
+  'STEP4B.workers_alone_place_no_confirmer',
+  'an arbetare on the day, and the project''s arbetsledare off it: nobody is the confirmer');
+
+-- ---- an arbetsledare placed on the day becomes its confirmer ---------------
+insert into public.tilldelning (id, pass_id, worker_id, source)
+values ('fbfbfbfb-0000-0000-0000-000000000001', 'fafafafa-0000-0000-0000-000000000001',
+        (select id from wid where k = 'leaderA'), 'manuell');
 
 select pg_temp.ok(
   (select count(*) from public.tilldelning t
@@ -2522,7 +2542,7 @@ select pg_temp.ok(
      and t.source = 'ledare' and t.released_at is null
      and t.worker_id = (select id from wid where k = 'leaderA')) = 1,
   'STEP4B.leader_placed',
-  'a worker holding a slot puts that projects arbetsledare on the day');
+  'an arbetsledare placed on a project-day with no confirmer becomes its confirmer');
 
 select pg_temp.ok(
   (select t.own_start = '06:00'::time and t.own_end = '16:00'::time
@@ -2533,30 +2553,47 @@ select pg_temp.ok(
   'STEP4B.envelope_is_the_workers_span',
   'earliest start to latest end across every worker on that project that day');
 
--- The row hangs on the day's earliest pass, whose headcount is 1 and whose one
--- slot is w2's. Both rows are there and the guard never fired.
+-- The confirmer row hangs on leaderA's own pass, whose one slot leaderA's
+-- worker row holds. Both rows are there and the headcount guard never fired.
 select pg_temp.ok(
   (select count(*) from public.tilldelning t
-   where t.pass_id = 'fafafafa-0000-0000-0000-000000000002'
+   where t.pass_id = 'fafafafa-0000-0000-0000-000000000001'
      and t.released_at is null and t.source <> 'ledare') = 1
   and (select count(*) from public.tilldelning t
-       where t.pass_id = 'fafafafa-0000-0000-0000-000000000002'
+       where t.pass_id = 'fafafafa-0000-0000-0000-000000000001'
          and t.released_at is null and t.source = 'ledare') = 1,
   'STEP4B.no_headcount_consumed',
-  'the leaders row was never a slot the pass demanded');
+  'the confirmer row is not a slot the pass demanded');
 
-update public.pass set start_time = '05:00'
-where id = 'fafafafa-0000-0000-0000-000000000002';
+-- ---- one confirmer per project-day ------------------------------------------
+-- The unique index is per worker, so two arbetsledare on one day would be two
+-- confirmers but for the trigger's own check. That check is the rule.
+insert into public.tilldelning (pass_id, worker_id, source)
+values ('fafafafa-0000-0000-0000-000000000005',
+        (select id from wid where k = 'leaderA'), 'manuell');
+insert into public.tilldelning (pass_id, worker_id, source)
+values ('fafafafa-0000-0000-0000-000000000005',
+        (select id from wid where k = 'leaderC'), 'manuell');
 
 select pg_temp.ok(
-  (select t.own_start = '05:00'::time from public.tilldelning t
+  (select count(*) from public.tilldelning t
    where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
-     and t.work_date = app.stockholm_today() + 120
-     and t.source = 'ledare' and t.released_at is null),
-  'STEP4B.envelope_follows_an_edit',
-  'the span is the workers, so it moves when their times do');
+     and t.work_date = app.stockholm_today() + 122
+     and t.source = 'ledare' and t.released_at is null) = 1
+  and (select t.worker_id = (select id from wid where k = 'leaderA')
+       from public.tilldelning t
+       where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+         and t.work_date = app.stockholm_today() + 122
+         and t.source = 'ledare' and t.released_at is null),
+  'STEP4B.one_confirmer_per_day',
+  'a second arbetsledare on a day that has a confirmer works it, and does not confirm it');
 
--- ---- a leader already working as a worker that day is not placed ----------
+-- ---- invariant 2's exception: a confirmer day on each of two projects ------
+-- leaderA works project B as a worker (and so confirms it), and the admin puts
+-- leaderA on project A the same day as its confirmer. The two envelopes
+-- overlap; ledare rows are exempt from the overlap test, and only from it.
+insert into public.project_leader (project_id, account_id)
+values ('bbbbbbbb-0000-0000-0000-00000000000b', (select v from fx where k = 'leaderA'));
 insert into public.tilldelning (pass_id, worker_id, source)
 values ('fafafafa-0000-0000-0000-000000000003',
         (select id from wid where k = 'leaderA'), 'manuell');
@@ -2564,32 +2601,19 @@ insert into public.tilldelning (pass_id, worker_id, source)
 values ('fafafafa-0000-0000-0000-000000000004',
         (select id from wid where k = 'w1'), 'manuell');
 
-select pg_temp.ok(
-  (select count(*) from public.tilldelning t
-   where t.worker_id = (select id from wid where k = 'leaderA')
-     and t.work_date = app.stockholm_today() + 121
-     and t.source = 'ledare' and t.released_at is null) = 0,
-  'STEP4B.busy_leader_not_placed',
-  'the exception is two PROJECTS, not a leader working a shift as a worker');
-
--- ---- invariant 2's exception: one day on each project they run ------------
-insert into public.project_leader (project_id, account_id)
-values ('bbbbbbbb-0000-0000-0000-00000000000b', (select v from fx where k = 'leaderA'));
-
-insert into public.tilldelning (pass_id, worker_id, source)
-values ('fafafafa-0000-0000-0000-000000000005',
-        (select id from wid where k = 'w1'), 'manuell');
-insert into public.tilldelning (pass_id, worker_id, source)
-values ('fafafafa-0000-0000-0000-000000000006',
-        (select id from wid where k = 'w2'), 'manuell');
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('fafafafa-0000-0000-0000-000000000004',
+                                  (select id from wid where k = 'leaderA'));
+reset role;
 
 select pg_temp.ok(
   (select count(distinct t.project_id) from public.tilldelning t
    where t.worker_id = (select id from wid where k = 'leaderA')
-     and t.work_date = app.stockholm_today() + 122
+     and t.work_date = app.stockholm_today() + 121
      and t.source = 'ledare' and t.released_at is null) = 2,
   'STEP4B.two_projects_one_day',
-  'a leader running two projects with people on them holds a day on each');
+  'an arbetsledare can be the confirmer of two projects on one day');
 
 -- leaderB leads project B and has no worker record at all. Nothing to place,
 -- and nothing wrong.
@@ -2601,36 +2625,52 @@ select pg_temp.ok(
   'STEP4B.no_worker_record_is_not_placed',
   'an arbetsledare who never works shifts has no row to place');
 
--- ---- the row goes when the reason for it goes, and comes back with it -----
-update public.tilldelning set released_at = now(), released_reason = 'removed_by_leader'
-where id in ('fbfbfbfb-0000-0000-0000-000000000001', 'fbfbfbfb-0000-0000-0000-000000000002');
+-- ---- admin_assign_leader is for arbetsledare only --------------------------
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.rejects($ar$
+  select public.admin_assign_leader('fafafafa-0000-0000-0000-000000000004',
+                                    (select id from wid where k = 'w1'))
+$ar$, 'STEP4B.assign_leader_refuses_an_arbetare');
+
+-- ---- transfer_confirmation: the admin moves the confirmer ------------------
+-- Only the admin, only to someone on the day as a worker.
+select pg_temp.act_as((select v from fx where k = 'leaderA'));
+select pg_temp.rejects($ar$
+  select public.transfer_confirmation('fafafafa-0000-0000-0000-000000000001',
+                                      (select id from wid where k = 'w2'))
+$ar$, 'STEP4B.transfer_is_the_admins');
+
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.rejects($ar$
+  select public.transfer_confirmation('fafafafa-0000-0000-0000-000000000001',
+                                      (select id from wid where k = 'w3'))
+$ar$, 'STEP4B.transfer_target_on_the_day');
+
+select public.transfer_confirmation('fafafafa-0000-0000-0000-000000000001',
+                                    (select id from wid where k = 'w2'));
+reset role;
 
 select pg_temp.ok(
   (select count(*) from public.tilldelning t
    where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
      and t.work_date = app.stockholm_today() + 120
-     and t.source = 'ledare' and t.released_at is null) = 0
-  and (select count(*) from public.tilldelning t
+     and t.source = 'ledare' and t.released_at is null) = 1
+  and (select t.worker_id = (select id from wid where k = 'w2')
+       from public.tilldelning t
+       where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+         and t.work_date = app.stockholm_today() + 120
+         and t.source = 'ledare' and t.released_at is null)
+  and (select t.released_reason = 'removed_by_leader'
+       from public.tilldelning t
        where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
          and t.work_date = app.stockholm_today() + 120
          and t.source = 'ledare'
-         and t.released_reason = 'no_workers_left') = 1,
-  'STEP4B.released_when_last_worker_leaves',
-  'the row existed because workers were there, and they are not');
+         and t.worker_id = (select id from wid where k = 'leaderA')),
+  'STEP4B.transfer_moves_the_confirmer',
+  'the previous confirmer is released as a removal and the arbetare now confirms the day');
 
-insert into public.tilldelning (pass_id, worker_id, source)
-values ('fafafafa-0000-0000-0000-000000000001',
-        (select id from wid where k = 'w3'), 'manuell');
-
-select pg_temp.ok(
-  (select count(*) from public.tilldelning t
-   where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
-     and t.work_date = app.stockholm_today() + 120
-     and t.source = 'ledare' and t.released_at is null) = 1,
-  'STEP4B.comes_back_when_the_day_does',
-  'a row released because the basis vanished is not a deliberate removal');
-
--- ---- and the worker's route off a shift is not the leader's ---------------
+-- ---- and the worker's route off a shift is not the confirmer's -------------
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'leaderA'));
 select pg_temp.rejects($ar$
@@ -2684,13 +2724,39 @@ insert into public.tilldelning (pass_id, worker_id, source, work_date)
 values ('cccccccc-0000-0000-0000-00000000000f',
         (select id from wid where k = 'w3'), 'manuell', app.stockholm_today() + 50);
 
+-- The confirmer, put there by the admin (ledare model, 2026-11-05: w3 taking
+-- the day no longer places anyone).
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('cccccccc-0000-0000-0000-00000000000f',
+                                  (select id from wid where k = 'leaderA'));
+reset role;
+
+-- A second day leaderA holds, +51. While leaderA is paused, the admin gives
+-- it to leaderC -- so on the way back it is no longer leaderA's to take.
+insert into public.pass (id, project_id, work_date, start_time, end_time,
+                         planned_hours, headcount, created_by)
+values ('cccccccc-0000-0000-0000-0000000000f1',
+        'aaaaaaaa-0000-0000-0000-00000000000a', app.stockholm_today() + 51,
+        '07:00', '16:00', 8.00, 1, (select v from fx where k = 'leaderA'));
+
+insert into public.tilldelning (pass_id, worker_id, source, work_date)
+values ('cccccccc-0000-0000-0000-0000000000f1',
+        (select id from wid where k = 'w3'), 'manuell', app.stockholm_today() + 51);
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('cccccccc-0000-0000-0000-0000000000f1',
+                                  (select id from wid where k = 'leaderA'));
+reset role;
+
 select pg_temp.ok(
   (select count(*) from public.tilldelning t
    where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
      and t.work_date  = app.stockholm_today() + 50
      and t.source = 'ledare' and t.released_at is null) = 1,
   'PAUSE.leader_on_the_day_to_begin_with',
-  'a worker taking the day puts the arbetsledare on it');
+  'the arbetsledare is the day''s confirmer before the pause');
 
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'admin'));
@@ -2714,11 +2780,29 @@ select pg_temp.ok(
   'PAUSE.leader_off_the_day',
   'a paused arbetsledare is not on a shift that has not started');
 
--- The half that was missing. Nothing used to run in this direction at all.
+-- +51 is handed to leaderC while leaderA is away.
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('cccccccc-0000-0000-0000-0000000000f1',
+                                  (select id from wid where k = 'leaderC'));
+
+-- The half that was missing. Nothing used to run in this direction at all.
 update public.account set active = true where id = (select v from fx where k = 'leaderA');
 reset role;
+
+-- THE BUG FOUND 2026-11-30. Unpausing leaderA ran app.sync_leader_day(), which
+-- still put every project_leader member on the day: leaderC -- project A's
+-- other arbetsledare, never on +50 -- came back as a second confirmer. Asserted
+-- before unpause_puts_the_leader_back so the old behaviour lands here, on the
+-- leader who should not be there, rather than on a count.
+select pg_temp.ok(
+  (select count(*) from public.tilldelning t
+   where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+     and t.work_date  = app.stockholm_today() + 50
+     and t.source = 'ledare' and t.released_at is null
+     and t.worker_id = (select id from wid where k = 'leaderC')) = 0,
+  'PAUSE.unpause_does_not_place_other_leaders',
+  'unpausing one arbetsledare puts nobody else on the day, members or not');
 
 select pg_temp.ok(
   (select count(*) from public.tilldelning t
@@ -2727,6 +2811,26 @@ select pg_temp.ok(
      and t.source = 'ledare' and t.released_at is null) = 1,
   'PAUSE.unpause_puts_the_leader_back',
   'reactivating an arbetsledare puts them back on the days their people are on');
+
+select pg_temp.ok(
+  (select count(*) from public.tilldelning t
+   where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+     and t.work_date  = app.stockholm_today() + 50
+     and t.source = 'ledare' and t.released_at is null
+     and t.worker_id = (select id from wid where k = 'leaderA')) = 1,
+  'PAUSE.unpause_returns_their_own_day',
+  'the confirmer back on +50 is the one who was paused off it');
+
+-- A day somebody else took while the account was paused stays theirs.
+select pg_temp.ok(
+  (select count(*) = 1
+          and bool_and(t.worker_id = (select id from wid where k = 'leaderC'))
+   from public.tilldelning t
+   where t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+     and t.work_date  = app.stockholm_today() + 51
+     and t.source = 'ledare' and t.released_at is null),
+  'PAUSE.unpause_leaves_a_taken_day',
+  'a day handed to another arbetsledare during the pause is not taken back');
 
 -- ============================================================================
 -- STEP 5c -- Avboka Pass on an arbetsledare, and the three answers
@@ -2762,7 +2866,8 @@ from (values
   ('cccccccc-0000-0000-0000-000000000012', app.stockholm_today() - 6)         -- route 3
 ) as p(a, b);
 
--- A worker on each day is what puts leaderA on it (Step 4b).
+-- A worker on each day, and leaderA as each day's confirmer. The admin puts
+-- them there (ledare model, 2026-11-05: a worker taking the day places nobody).
 insert into public.tilldelning (pass_id, worker_id, source, work_date, confirmed_hours)
 values
   ('cccccccc-0000-0000-0000-000000000010', (select id from wid where k = 'w1'),
@@ -2771,6 +2876,14 @@ values
    'manuell', app.stockholm_today() - 5, 8.00),
   ('cccccccc-0000-0000-0000-000000000012', (select id from wid where k = 'w3'),
    'manuell', app.stockholm_today() - 6, 8.00);
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader(p, (select id from wid where k = 'leaderA'))
+from unnest(array['cccccccc-0000-0000-0000-000000000010',
+                  'cccccccc-0000-0000-0000-000000000011',
+                  'cccccccc-0000-0000-0000-000000000012']::uuid[]) p;
+reset role;
 
 -- The leader rows the routes act on. Hours set now, because confirming a day
 -- may not leave anyone's unset and these days get confirmed below.
@@ -3072,12 +3185,17 @@ select 'dddddddd-0000-0000-0000-000000000045',
        'cccccccc-0000-0000-0000-000000000045',
        (select id from wid where k = 'w2'), 'manuell', app.stockholm_today() + 46;
 
--- Step 4b puts the project's arbetsledare on this day. Deliberately NOT
--- asserted here: this section runs before STEP4B's own, and an assertion about
--- the leader being placed would be the first thing to fail when that guard is
--- disabled -- stealing a control that belongs to STEP4B. The leader's presence
--- is checked below instead, after the Snabb Pass, where it is this section's
--- business and the EXISTS fails either way if Step 4b never ran.
+-- The admin puts the project's arbetsledare on this day (ledare model,
+-- 2026-11-05: w2 taking it places nobody). Until 2026-11-30 this relied on
+-- auto-placement that no longer exists, and SNABB.leader_row_is_not_a_clash
+-- below passed with no leader row to collide with -- its control proved
+-- nothing. Deliberately NOT asserted here; the leader's presence is checked
+-- below, after the Snabb Pass, where it is this section's business.
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('cccccccc-0000-0000-0000-000000000045',
+                                  (select id from wid where k = 'leaderA'));
+reset role;
 
 -- Through accepts(): with the clash check's time comparison removed, this
 -- afternoon pass would be refused as a clash -- and the control has to fail
@@ -3253,13 +3371,23 @@ values
    '11111111-aaaa-0000-0000-0000000000d1', app.stockholm_today() - 7,
    '06:00', '14:00', 7.50, 1, (select v from fx where k = 'leaderB'));
 
--- A worker on each is what puts each project's leader on the day (Step 4b).
+-- A worker on each, and each project's own leader as its confirmer. The admin
+-- puts the leaders there (ledare model, 2026-11-05: a worker taking the day
+-- places nobody); the envelope still comes from the workers.
 insert into public.tilldelning (pass_id, worker_id, source, work_date, confirmed_hours)
 values
   ('cccccccc-0000-0000-0000-000000000020', (select id from wid where k = 'w1'),
    'manuell', app.stockholm_today() - 7, 8.00),
   ('cccccccc-0000-0000-0000-000000000021', (select id from wid where k = 'w2'),
    'manuell', app.stockholm_today() - 7, 7.50);
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('cccccccc-0000-0000-0000-000000000020',
+                                  (select id from wid where k = 'leaderA'));
+select public.admin_assign_leader('cccccccc-0000-0000-0000-000000000021',
+                                  (select id from wid where k = 'leaderB'));
+reset role;
 
 select pg_temp.ok(
   (select t.worker_id = (select id from wid where k = 'leaderA')
@@ -3366,11 +3494,13 @@ select pg_temp.ok(
      and (n.payload->>'work_date')::date = app.stockholm_today() - 7) = 2,
   'SWAP.both_notified', 'neither of them asked for it, so both are told');
 
--- A LATER ROSTER EDIT MUST NOT UNDO IT. app.sync_leader_day() puts a project's
--- own leaders back on any day their people are working, and the released rows
--- are the only thing telling it not to. Adding a worker runs it again.
+-- A LATER ROSTER EDIT MUST NOT UNDO IT. Since 2026-11-05 the only thing that
+-- puts an arbetsledare on a day as its confirmer is their own worker row
+-- landing there (place_self_as_confirmer). So the edit that could undo the
+-- swap is the swapped-out leader -- leaderA, still project C's member -- being
+-- booked onto C's shift as a worker. They work it; they do not confirm it.
 insert into public.tilldelning (pass_id, worker_id, source, work_date, confirmed_hours)
-values ('cccccccc-0000-0000-0000-000000000020', (select id from wid where k = 'w3'),
+values ('cccccccc-0000-0000-0000-000000000020', (select id from wid where k = 'leaderA'),
         'manuell', app.stockholm_today() - 7, 8.00);
 
 select pg_temp.ok(
@@ -3439,11 +3569,13 @@ select pg_temp.ok(
 --
 -- Two holes found by reading Step 5c against the spec.
 --
--- F1: app.sync_leader_day() draws only from project_leader, so it could never
+-- F1: app.sync_leader_day() drew only from project_leader, so it could never
 -- bring back a leader who was not a member -- which a route 1 replacement and
 -- a Step 5d swap-in both are, by construction. Empty the day and refill it and
 -- the replacement was gone, with no arbetsledare row and no flag: the
 -- unattended day Step 5c exists to make deliberate, reached by accident.
+-- (2026-11-30: sync_leader_day is gone, and since 2026-11-05 an emptied day
+-- keeps its confirmer, so this now holds by construction. Still asserted.)
 --
 -- F3: Gör Arbetare Ansvarig is the fallback for having nobody to hand the day
 -- to. The popup knew that; the function did not.
@@ -3485,9 +3617,14 @@ insert into public.tilldelning (id, pass_id, worker_id, source)
 values ('fdfdfdfd-0000-0000-0000-000000000011', 'fdfdfdfd-0000-0000-0000-000000000001',
         (select id from wid where k = 'w1'), 'manuell');
 
--- Route 1: the member leader hands the day to somebody who leads nothing.
+-- leaderA is the day's confirmer, put there by the admin (ledare model,
+-- 2026-11-05: w1 taking the day places nobody).
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('fdfdfdfd-0000-0000-0000-000000000001',
+                                  (select id from wid where k = 'leaderA'));
+
+-- Route 1: the member leader hands the day to somebody who leads nothing.
 select public.replace_leader(
   (select t.id from public.tilldelning t
    where t.project_id = 'fdfdfdfd-0000-0000-0000-00000000000d'
@@ -3579,9 +3716,13 @@ insert into public.tilldelning (id, pass_id, worker_id, source)
 values ('fefefefe-0000-0000-0000-000000000011', 'fefefefe-0000-0000-0000-000000000001',
         (select id from wid where k = 'w1'), 'manuell');
 
--- Step 4b put leaderA on the day. Both rows get hours, and BOTH are marked
--- late: the reported case is the leader's own row, the wider one is anybody's.
+-- The admin puts leaderA on the day (ledare model, 2026-11-05: w1 taking it
+-- places nobody). Both rows get hours, and BOTH are marked late: the reported
+-- case is the leader's own row, the wider one is anybody's.
 set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('fefefefe-0000-0000-0000-000000000001',
+                                  (select id from wid where k = 'leaderA'));
 select pg_temp.act_as((select v from fx where k = 'leaderA'));
 
 update public.tilldelning set confirmed_hours = 8, late = true
@@ -4047,20 +4188,28 @@ values ('fcfcfcfc-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000
         app.stockholm_today() - 37, '07:00', '16:00', 8.00, 1,
         (select v from fx where k = 'leaderA'));
 
--- A worker on the day is what puts the project's arbetsledare on it. The
--- leader's row is Step 4b's, not this fixture's -- inserting one by hand would
--- test the routing against a row the system would never have made.
+-- A worker on the day, and the project's arbetsledare put on it by the admin
+-- (ledare model, 2026-11-05: a worker taking the day places nobody). The
+-- leader's row comes from admin_assign_leader, not an insert here -- inserting
+-- one by hand would test the routing against a row the system would never
+-- have made.
 insert into public.tilldelning (id, pass_id, worker_id, source)
 values ('fdfdfdfd-0000-0000-0000-000000000001',
         'fcfcfcfc-0000-0000-0000-000000000001',
         (select id from wid where k = 'w3'), 'manuell');
 
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select public.admin_assign_leader('fcfcfcfc-0000-0000-0000-000000000001',
+                                  (select id from wid where k = 'leaderA'));
+reset role;
+
 select pg_temp.ok(
   exists (select 1 from public.tilldelning t
           where t.pass_id = 'fcfcfcfc-0000-0000-0000-000000000001'
             and t.released_at is null and t.source = 'ledare'),
-  'LEDARE.step4b_placed_the_leader',
-  'Step 4b put the arbetsledare on the day, which is what the rest is about');
+  'LEDARE.leader_on_the_day',
+  'the arbetsledare is on the day, which is what the rest is about');
 
 -- THE MIS-ROUTING IS IMPOSSIBLE, not merely wrong: a worker's row cannot carry
 -- an own span at all. So a bug that sent every correction down the leader's
@@ -4374,9 +4523,11 @@ reset role;
 -- rots. Före bekräftelse closes the day itself, and the four things it
 -- refuses are the whole of why it is safe to let it.
 --
--- Project B, well away from Project A's fixtures. leaderB leads it, so every
--- day here gets an arbetsledare row and the leader's figure is always part of
--- the question.
+-- Project B, well away from Project A's fixtures. Since the ledare model of
+-- 2026-11-05 a Snabb Pass for an arbetare places no arbetsledare; one lands on
+-- the day only by working it, and then becomes its confirmer. So the Före
+-- cases below put an arbetsledare on the Snabb Pass itself, which is what
+-- makes the leader's figure part of the question.
 -- ============================================================================
 
 -- ---- EFTER BEKRÄFTELSE: the day is still the arbetsledare's ---------------
@@ -4419,6 +4570,10 @@ select pg_temp.ok(
 -- anything computed: the span is 07:00-15:00, so a derived number would be
 -- 7.50 too -- which is why the control that proves this asserts on the ROUTE
 -- and not on the value.
+--
+-- leaderB works the Snabb Pass, so the shift places leaderB as the day's
+-- confirmer (place_self_as_confirmer) -- a second, paid row with a figure of
+-- its own. leaderA is sent a figure too but is not on the day.
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'admin'));
 -- accepts(), not a bare select: with the fourth route taken out of the guard
@@ -4428,7 +4583,7 @@ select pg_temp.act_as((select v from fx where k = 'admin'));
 select pg_temp.accepts($sn0$
   select public.create_snabb_pass(
     'bbbbbbbb-0000-0000-0000-00000000000b'::uuid,
-    (select id from wid where k = 'w2'),
+    (select id from wid where k = 'leaderB'),
     app.stockholm_today() - 18, '07:00'::time, '15:00'::time, 7.50,
     true, 'Rivning av innertak, plan 2.',
     jsonb_build_array(
@@ -4449,12 +4604,13 @@ select pg_temp.ok(
   'the fourth route: admin_confirmed, recorded as snabb, and NOT flagged -- the '
   'day had an arbetsledare, it simply was not their claim to make');
 
--- TWO LEADERS, TWO DIFFERENT ACCEPTED FIGURES, AND NEITHER IS DERIVABLE.
--- Project B is led by both leaderA and leaderB, so the day places two paid
--- arbetsledare rows and each one is a separate question the admin answered.
--- 6.25 and 5.00 against a 07:00-15:00 span are neither the worker's 7.50 nor
--- (15:00-07:00)-30min: nothing in the system could have produced either, which
--- is exactly what makes them evidence that a human typed them.
+-- THE CONFIRMER'S ACCEPTED FIGURE, AND IT IS NOT DERIVABLE. leaderB holds two
+-- rows on the day -- the Snabb shift at 7.50 and the confirmer row -- and the
+-- confirmer row takes the 6.25 accepted for it. 6.25 against a 07:00-15:00
+-- span is neither the shift's 7.50 nor (15:00-07:00)-30min: nothing in the
+-- system could have produced it, which is exactly what makes it evidence that
+-- a human typed it. And the figure sent for leaderA, who is not on the day,
+-- places nobody: the day has one confirmer, leaderB's.
 select pg_temp.ok(
   (select t.confirmed_hours = 6.25 from public.tilldelning t
    where t.project_id = 'bbbbbbbb-0000-0000-0000-00000000000b'
@@ -4462,14 +4618,13 @@ select pg_temp.ok(
      and t.source = 'ledare' and t.released_at is null
      and t.worker_id = (select id from wid where k = 'leaderB'))
   and
-  (select t.confirmed_hours = 5.00 from public.tilldelning t
+  (select count(*) = 1 from public.tilldelning t
    where t.project_id = 'bbbbbbbb-0000-0000-0000-00000000000b'
      and t.work_date = app.stockholm_today() - 18
-     and t.source = 'ledare' and t.released_at is null
-     and t.worker_id = (select id from wid where k = 'leaderA')),
+     and t.source = 'ledare' and t.released_at is null),
   'SNABB.fore_takes_the_leaders_accepted_hours',
-  'INVARIANT 1: each arbetsledare''s hours are the figure accepted for THEM, '
-  'never a derived one and never the same one twice');
+  'INVARIANT 1: the arbetsledare''s hours are the figure accepted for THEM, '
+  'never a derived one and never their shift''s');
 
 select pg_temp.ok(
   (select t.confirmed_hours = 7.50 from public.tilldelning t
@@ -4545,14 +4700,15 @@ exception when others then
   insert into snabb_fore values ('tomtext', false, sqlerrm);
 end $sf3$;
 
--- 4. AN ARBETSLEDARE WITH NO ACCEPTED FIGURE. leaderB will be placed on this
---    day by app.sync_leader_day() and that row is paid; closing the day
---    without a figure against it locks a number nobody looked at.
+-- 4. AN ARBETSLEDARE WITH NO ACCEPTED FIGURE. leaderA works this Snabb Pass,
+--    so the shift places leaderA as the day's confirmer and that row is paid;
+--    closing the day without a figure against it locks a number nobody
+--    looked at.
 do $sf4$
 begin
   perform public.create_snabb_pass(
     'bbbbbbbb-0000-0000-0000-00000000000b'::uuid,
-    (select id from wid where k = 'w3'),
+    (select id from wid where k = 'leaderA'),
     app.stockholm_today() - 17, '07:00'::time, '16:00'::time, 8.00,
     true, 'Rivning, plan 3.', '[]'::jsonb);
   insert into snabb_fore values ('ledarlos', true, null);
@@ -5111,6 +5267,54 @@ select pg_temp.ok(
     where id = '99999999-0000-0000-0000-0000000000aa') = 0,
   'TENANT.another_tenants_projects_are_invisible',
   'an admin must not see a project belonging to another company');
+
+-- ---- BOLAG SETTINGS: company-wide, admin-written (20261128190000) ---------
+-- The first three reads name the suite's own company: they are about writing
+-- and reading, and leave cross-company visibility to other_company_cannot_read.
+-- Placed AFTER TENANT.another_tenants_projects_are_invisible (moved 2026-11-30):
+-- these are cross-tenant reads too, and the control that makes app.in_tenant()
+-- true must land on the first one it was written for, not on this block.
+-- Inställningar's presets and worker counts. Everyone in the company reads the
+-- row; only an admin writes it; another company sees nothing. The outsider is
+-- the Suite Klient AB arbetare above -- active, so an empty read is the
+-- policy's doing and not a dead account's.
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+insert into public.bolag_settings
+  (preset_1, preset_2, preset_3, workers_1, workers_2, workers_3, workers_4, workers_5, default_workers)
+values (20, 40, 60, 2, 4, 6, 8, 10, 6)
+on conflict (tenant_id) do update set
+  preset_1 = excluded.preset_1, preset_2 = excluded.preset_2, preset_3 = excluded.preset_3,
+  workers_1 = excluded.workers_1, workers_2 = excluded.workers_2, workers_3 = excluded.workers_3,
+  workers_4 = excluded.workers_4, workers_5 = excluded.workers_5,
+  default_workers = excluded.default_workers;
+select pg_temp.ok(
+  (select preset_1 = 20 and workers_5 = 10 and default_workers = 6 from public.bolag_settings
+   where tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164'),
+  'BOLAG.admin_writes', 'an admin saves the company''s presets and worker counts');
+
+select pg_temp.act_as((select v from fx where k = 'w1'));
+select pg_temp.ok(
+  (select count(*) = 1 and bool_and(preset_2 = 40 and workers_3 = 6) from public.bolag_settings
+   where tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164'),
+  'BOLAG.colleague_reads', 'an arbetare in the same company reads the same values');
+-- RLS filters an UPDATE it refuses to zero rows: asserted on state, not on a raise.
+update public.bolag_settings set preset_1 = 99, workers_5 = 30;
+
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.ok(
+  (select preset_1 = 20 and workers_5 = 10 from public.bolag_settings
+   where tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164'),
+  'BOLAG.only_admin_writes', 'an arbetare''s update changes nothing');
+
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777c');
+select pg_temp.ok(
+  (select count(*) = 0 from public.bolag_settings),
+  'BOLAG.other_company_cannot_read', 'another company''s user sees no settings row (invariant 12)');
+reset role;
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
 
 -- THE OTHER HALF OF THE SAME GUARD. A tenant clause that hides everything
 -- would pass the assertion above and break the product; this is what tells

@@ -670,23 +670,20 @@ const CONTROLS = [
   ["invariant 10 -- hours hidden until FILED",
    // The masking removed: hours leak the moment a day is confirmed, before any
    // Arbetsdagbok covers it.
-   `create or replace view public.my_shift with (security_invoker = false) as
-      select t.id, t.pass_id, p.project_id, pr.name as project_name, pr.site_address,
-             p.work_date, p.start_time, p.end_time, p.planned_hours,
-             t.clock_in, t.clock_out,
-             t.confirmed_hours::numeric,
-             (pd.confirmed_at is not null) as day_confirmed,
-             exists (select 1 from public.arbetsdagbok a
-                     where a.project_id = p.project_id and p.work_date <@ a.covered) as filed,
-             -- Carried so the view keeps its columns (20261006130000 added it);
-             -- a view cannot be replaced with fewer.
-             null::timestamptz as lunch_since
-      from public.tilldelning t
-      join public.pass p on p.id = t.pass_id and p.deleted_at is null
-      join public.project pr on pr.id = p.project_id and pr.deleted_at is null
-      left join public.project_day pd
-             on pd.project_id = p.project_id and pd.work_date = p.work_date
-      where t.released_at is null and t.worker_id = app.current_worker_id()`,
+   //
+   // Generated from the LIVE view, the masking CASE swapped for the bare
+   // column (2026-11-30). It used to be a hand-written copy, and every column
+   // added since (cancelled_at, the tenant predicate) made `create or replace`
+   // refuse -- the control died on "cannot drop columns from view" instead of
+   // reaching the assertion.
+   async (client) => {
+     const { rows } = await client.query(
+       `select pg_get_viewdef('public.my_shift'::regclass, true) as d`);
+     const mask = /CASE\s+WHEN \(EXISTS \( SELECT 1\s+FROM arbetsdagbok a\s+WHERE a\.project_id = p\.project_id AND p\.work_date <@ a\.covered\)\) THEN t\.confirmed_hours\s+ELSE NULL::numeric\s+END AS confirmed_hours/;
+     if (!mask.test(rows[0].d)) throw new Error("control text no longer present in public.my_shift");
+     return "create or replace view public.my_shift with (security_invoker = false) as " +
+            rows[0].d.replace(mask, "t.confirmed_hours::numeric AS confirmed_hours");
+   },
    "I10.hours_hidden_until_filed"],
 
   ["a worker must never see a colleague's personal data",
@@ -846,34 +843,73 @@ const CONTROLS = [
              "if not app.leads_project(v_pass.project_id) then", "if false then"),
    "AVBOKA.other_leader_refused"],
 
-  // ---- STEP 4b, the arbetsledare placed automatically ---------------------
+  // ---- STEP 4b, the arbetsledare as the day's confirmer (2026-11-05) -------
+  //
+  // The four controls that stood here aimed at the leader_day trigger and
+  // app.sync_leader_day(), both gone by design. These aim at what replaced
+  // them: app.tg_place_self_as_confirmer() and the two admin routes.
 
-  ["the leader is placed when a worker takes a slot",
-   "alter table public.tilldelning disable trigger leader_day",
+  ["an arbetsledare placed on a day becomes its confirmer",
+   "alter table public.tilldelning disable trigger place_self_as_confirmer",
    "STEP4B.leader_placed"],
 
-  ["the span is the workers' envelope, not one shift's times",
+  ["only an arbetsledare's worker row makes a confirmer",
+   // The role test gone: any worker landing on a day with no confirmer becomes
+   // it, so an arbetare placed alone is suddenly the one who confirms.
+   //
+   // Lands on I2, not STEP4B.workers_alone_place_no_confirmer, and that is the
+   // truth rather than a workaround: the first arbetare the suite places (w1,
+   // day -1) gets a confirmer row on top of their shift, two live rows where
+   // invariant 2's fixture expects one. I2 rests on this guard as much as
+   // STEP4B does, and comes first.
+   perturbIn("app.tg_place_self_as_confirmer()",
+             "where a.role       = 'arbetsledare'", "where true"),
+   "I2.release_frees_day"],
+
+  ["the confirmer's span is the workers' envelope, not one shift's times",
    // Earliest start becomes latest start: the leader arrives when the last
    // person does, which is precisely what the envelope exists to deny.
-   perturbIn("app.sync_leader_day(uuid,date)",
-             "min(p.start_time), max(p.end_time)",
-             "max(p.start_time), max(p.end_time)"),
+   perturbIn("app.tg_place_self_as_confirmer()",
+             "select min(p2.start_time), max(p2.end_time)",
+             "select max(p2.start_time), max(p2.end_time)"),
    "STEP4B.envelope_is_the_workers_span"],
 
-  ["a leader working elsewhere that day is not also placed",
-   // The five-space padding is what keeps this off the envelope query's own
-   // `and t.source <> 'ledare';` a few lines above it.
-   perturbIn("app.sync_leader_day(uuid,date)",
-             "and t.source     <> 'ledare'", "and false"),
-   "STEP4B.busy_leader_not_placed"],
+  ["a day that has a confirmer gets no second one",
+   // The unique index is per worker, so this check is the whole rule.
+   perturbIn("app.tg_place_self_as_confirmer()",
+             "-- Is there already an active confirmer for this project-day?\n  if exists (",
+             "-- Is there already an active confirmer for this project-day?\n  if false and exists ("),
+   "STEP4B.one_confirmer_per_day"],
 
-  ["only a deliberate removal keeps the leader off the day",
-   // Any released row becomes a tombstone, so a day that lost its workers and
-   // got them back never gets its leader back.
-   perturbIn("app.sync_leader_day(uuid,date)",
-             "and t.released_reason = 'removed_by_leader'",
-             "and t.released_at is not null"),
-   "STEP4B.comes_back_when_the_day_does"],
+  ["admin_assign_leader puts only an arbetsledare on the day",
+   perturbIn("public.admin_assign_leader(uuid,uuid)",
+             "where a.role      = 'arbetsledare'", "where true"),
+   "STEP4B.assign_leader_refuses_an_arbetare"],
+
+  ["moving the confirmer is the admin's to do",
+   perturbIn("public.transfer_confirmation(uuid,uuid)",
+             "if not app.is_admin() then", "if false then"),
+   "STEP4B.transfer_is_the_admins"],
+
+  ["the confirmer moves only to someone on the day",
+   perturbIn("public.transfer_confirmation(uuid,uuid)",
+             "if not exists (", "if false and not exists ("),
+   "STEP4B.transfer_target_on_the_day"],
+
+  // ---- unpausing an arbetsledare (20261130120000) ---------------------------
+
+  ["unpausing one arbetsledare puts nobody else on the day",
+   // The functions exactly as they were before the fix: unpause ran
+   // sync_leader_day(), which placed every member of the project.
+   readFileSync("supabase/tests/controls/unpause-before-20261130.sql", "utf8"),
+   "PAUSE.unpause_does_not_place_other_leaders"],
+
+  ["a day taken while the account was paused stays taken",
+   // The "nobody holds the day" test gone: the paused leader is put back on
+   // top of the arbetsledare given the day in the meantime.
+   perturbIn("app.tg_account_unpause()",
+             "and o.released_at is null", "and false"),
+   "PAUSE.unpause_leaves_a_taken_day"],
 
   // ---- BYTA PLATS, two leaders trading a day ------------------------------
   ["a swap is the admin's to make",
@@ -881,14 +917,12 @@ const CONTROLS = [
              "if not app.is_admin() then", "if false then"),
    "SWAP.leader_cannot_initiate"],
 
-  ["a swap survives the next roster edit",
-   // The released rows are the only thing telling sync_leader_day that a
-   // person decided this. Release them as anything else and the next worker
-   // added to either day puts both original leaders back on top of the swap.
-   perturbIn("public.swap_leaders(uuid, uuid)",
-             "set released_at = now(), released_reason = 'removed_by_leader',",
-             "set released_at = now(), released_reason = 'no_workers_left',"),
-   "SWAP.survives_a_roster_edit"],
+  // SWAP.survives_a_roster_edit lost its own control on 2026-11-30. It aimed
+  // at the release reason sync_leader_day read as "a person decided this";
+  // that function is gone and the reason no longer decides anything. What
+  // keeps the swapped-out leader off the day now is place_self_as_confirmer's
+  // one-confirmer check, and disabling that lands first on
+  // STEP4B.one_confirmer_per_day (above), which is the same guard.
 
   // ---- INVARIANT 4b, day-scoped -------------------------------------------
   //
@@ -938,14 +972,11 @@ const CONTROLS = [
 
   // ---- the two holes found reading Step 5c against the spec ---------------
 
-  ["a replacement leader comes back when the day does",
-   // The memory of who was standing there, removed. The member insert above it
-   // still runs, so the day is not left empty by accident -- it is left to
-   // whoever is a MEMBER, which after route 1 is nobody, and the replacement
-   // never returns.
-   perturbIn("app.sync_leader_day(uuid,date)",
-             "and r.released_reason = 'no_workers_left'", "and false"),
-   "S5C.replacement_returns_when_the_day_does"],
+  // S5C.replacement_returns_when_the_day_does lost its control on 2026-11-30.
+  // It removed sync_leader_day's memory of a released 'no_workers_left' row;
+  // that function is gone, and since 2026-11-05 nothing releases a confirmer
+  // when the day empties, so there is no memory left to remove. The assertion
+  // stays: it still states the property, which now holds by construction.
 
   ["a worker is made ansvarig only when no arbetsledare is free",
    // The candidate set emptied, so the guard can never find anybody and the
@@ -1186,15 +1217,18 @@ const CONTROLS = [
    // The view put back the way it was before the migration. Removal still
    // works in every other respect; the admin simply goes on seeing the people
    // they removed, which is the whole of what the filter is for.
-   "create or replace view public.account_directory with (security_invoker = false) as " +
-   "select a.id, a.role, a.active, w.id as worker_id, " +
-   "coalesce(w.name, u.raw_user_meta_data->>'name') as name, " +
-   "coalesce(w.email, u.email::text) as email, p.avatar_path " +
-   "from public.account a " +
-   "left join public.worker w on w.account_id = a.id and w.deleted_at is null " +
-   "left join auth.users u on u.id = a.id " +
-   "left join public.profile p on p.account_id = a.id " +
-   "where app.is_admin() or a.id = (select auth.uid())",
+   //
+   // Generated from the LIVE view with only that filter removed (2026-11-30).
+   // The hand-written copy lost has_seen_tour and the tenant predicate as the
+   // view grew, and died on "cannot drop columns from view".
+   async (client) => {
+     const { rows } = await client.query(
+       `select pg_get_viewdef('public.account_directory'::regclass, true) as d`);
+     const filter = "WHERE a.deleted_at IS NULL AND ";
+     if (!rows[0].d.includes(filter)) throw new Error("control text no longer present in public.account_directory");
+     return "create or replace view public.account_directory with (security_invoker = false) as " +
+            rows[0].d.replace(filter, "WHERE ");
+   },
    "KONTO.removed_leaves_the_directory"],
 
   ["alla konton -- history is what makes an account unerasable",
