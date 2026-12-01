@@ -7,6 +7,7 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
 import { shareableOrigin } from "@/lib/native";
+import { isNative, shareNativeFile, writeNativeFile } from "@/lib/native-file";
 
 type Role = "arbetare" | "arbetsledare" | "admin";
 
@@ -68,13 +69,25 @@ const TrashRowIcon = () => (
 
 // ---- Login list (post-creation) screen --------------------------------------
 
-function downloadCSV(accounts: CreatedAccount[]) {
+/**
+ * The logins as a CSV. On the web, a download, unchanged. In the native app
+ * the WebView ignores <a download> on a blob, so -- as for the Arbetsdagbok
+ * PDF -- the file is written to the app's cache and the share sheet opens on
+ * it: Spara i Filer, Mail, AirDrop.
+ */
+async function downloadCSV(accounts: CreatedAccount[]) {
   const link = loginLink();
   const rows = [
     ["Namn", "E-post", "Lösenord", "Länk"],
     ...accounts.map((a) => [a.name, a.email, a.password, link]),
   ];
   const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+  if (isNative()) {
+    const name = "inloggningar.csv";
+    const uri = await writeNativeFile(new TextEncoder().encode(csv), name);
+    await shareNativeFile(uri, name);
+    return;
+  }
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -93,6 +106,7 @@ export function InloggningsLista({
 }) {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
+  const [csvError, setCsvError] = useState<string | null>(null);
 
   async function copySingle(acc: CreatedAccount, index: number) {
     try {
@@ -138,7 +152,11 @@ export function InloggningsLista({
 
         <button
           type="button"
-          onClick={() => downloadCSV(accounts)}
+          onClick={() => {
+            setCsvError(null);
+            downloadCSV(accounts).catch((e) =>
+              setCsvError(fel(e, "CSV-filen kunde inte delas. Försök igen, eller kopiera inloggningarna.")));
+          }}
           className="flex flex-1 items-center justify-center gap-[8px] rounded-[12px] py-[13px] text-[15px] font-bold transition-colors"
           style={{
             background: C.surface,
@@ -153,6 +171,8 @@ export function InloggningsLista({
           Ladda ner CSV
         </button>
       </div>
+
+      {csvError && <div className="pb-[10px]"><SoftNotice tone="stop">{csvError}</SoftNotice></div>}
 
       {/* Account cards */}
       <div className="flex flex-col gap-[10px]">
