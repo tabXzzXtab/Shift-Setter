@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAccount, type Role } from "@/lib/account";
+import { isNative } from "@/lib/native";
 
 /**
  * Sends anybody on a screen that is not theirs back to their own startsida.
@@ -50,6 +51,23 @@ const RULES: [prefix: string, roles: Role[]][] = [
   ["/dag/projekt", STAFF],
 ];
 
+/**
+ * Operator screens that do not exist in the native app (owner, 2026-12-01).
+ * /onboarding sells and hands out tenancies -- free periods, "ska betala",
+ * an invoice address -- and /super lists them with their expiry dates. That is
+ * Korperation's back office, not the product a company's staff install, and
+ * App Review reads talk of payment outside in-app purchase as a problem. On
+ * the website both stay exactly as they are; in the shell they go home.
+ */
+const NATIVE_HIDDEN = ["/onboarding", "/super"];
+
+export function hiddenInNative(path: string): boolean {
+  const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return NATIVE_HIDDEN.some((prefix) => p === prefix || p.startsWith(prefix + "/"));
+}
+
+const noSubscribe = () => () => {};
+
 /** Who may open `path`, or null when every signed-in role may. */
 export function allowedRoles(path: string): Role[] | null {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
@@ -66,10 +84,16 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const { account, loading } = useAccount();
   const roles = allowedRoles(path);
   const refused = roles !== null && !loading && !(account && roles.includes(account.role));
+  // Read after hydration (server snapshot false): the export is rendered with
+  // no native bridge, and the first client render must match it.
+  const native = useSyncExternalStore(noSubscribe, isNative, () => false);
+  const hidden = native && hiddenInNative(path);
 
   useEffect(() => {
-    if (refused) router.replace("/");
-  }, [refused, router]);
+    if (refused || hidden) router.replace("/");
+  }, [refused, hidden, router]);
+
+  if (hidden) return null;
 
   // Draw nothing on a guarded screen until the role is known, so an arbetare
   // never sees an admin form flash up before being sent home.
