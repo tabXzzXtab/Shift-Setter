@@ -10,7 +10,7 @@
 # live in two Codemagic environment groups (Team settings > Global variables
 # and secrets, or App settings > Environment variables):
 #
-#   app_store_connect
+#   app-store
 #     APP_STORE_CONNECT_ISSUER_ID       Issuer ID of the App Store Connect API key
 #     APP_STORE_CONNECT_KEY_IDENTIFIER  Key ID of that key
 #     APP_STORE_CONNECT_PRIVATE_KEY     contents of the .p8 file, BEGIN/END lines included
@@ -32,7 +32,7 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       groups:
-        - app_store_connect
+        - app-store
         - supabase_public
       vars:
         BUNDLE_ID: se.bellaserviceab.urkoll
