@@ -11,40 +11,35 @@ export type CellLook = {
   style?: CSSProperties;
 };
 
-/** How a day was reached: a tap on it, or a drag that passed over it. */
-export type PaintHow = "tap" | "drag";
-
 /** A finger that has moved this far, in px, has said which way it is going. */
-const LOCK_AT = 10;
+export const LOCK_AT = 10;
 /** Sideways this far, and the page is held still while the rest of LOCK_AT is awaited. */
-const HOLD_AT = 4;
+export const HOLD_AT = 4;
 /** A touch this soon after the page scrolled is the one that stops it, not a tap. */
 const SCROLL_SETTLE_MS = 120;
 
 /**
  * A month grid you paint by dragging.
  *
- * The worker's förval calendar and the leader's day picker are the same
- * interaction, so they are the same component: drag across days to mark them,
- * drag back over one to unmark it, and a single tap toggles one day — a leader
- * picking three scattered days should not have to drag each one.
+ * The worker's förval calendar, Skiftfabrik and Skapa pass are the same
+ * interaction, so they are the same component. THE FIRST DAY TOUCHED DECIDES
+ * what the gesture does, and it does that until the finger lifts: from a day
+ * that is not chosen it chooses every day it passes, from a chosen day it
+ * clears every day it passes (owner, 2026-12-28). A tap is a gesture of one
+ * day, so it toggles.
  *
  * Two things make it work with a finger rather than only a mouse:
  *
  *  - The day under the pointer is found by HIT-TESTING, not by hover. Touch
  *    fires no enter/leave on the elements a finger slides across, so a
  *    hover-driven grid marks the first cell and nothing else.
- *  - `touch-action: none` on the grid. Without it the browser claims the
- *    gesture as a scroll and cancels the drag partway through.
- *
- * With `directional` a finger's FIRST direction decides the whole gesture,
- * for a calendar on a page that scrolls (Skiftfabrik and the worker's
- * Tillgänglighet), where every scroll may start on a day:
+ *  - A finger's FIRST direction decides whether it is a gesture at all,
+ *    because every scroll of the page may start on a day:
  *
  *  - a tap toggles one day;
- *  - a finger that has gone LOCK_AT px mostly sideways (|dx| > |dy|) selects,
- *    until it lifts, every day it passes over -- in any direction, across rows
- *    too -- and the page does not move;
+ *  - a finger that has gone LOCK_AT px mostly sideways (|dx| > |dy|) chooses
+ *    or clears, until it lifts, every day it passes over -- in any direction,
+ *    across rows too -- and the page does not move;
  *  - one that has gone LOCK_AT px mostly up or down (|dy| >= |dx|) only
  *    scrolls the page, until it lifts, even if it then goes sideways.
  *
@@ -52,8 +47,8 @@ const SCROLL_SETTLE_MS = 120;
  * scroll, with its bounce. The touch listeners are native and not passive:
  * React's are passive, and a passive listener cannot stop the page.
  *
- * The consumer owns the meaning: this reports each date the finger crosses,
- * once per gesture, and asks how each cell should look.
+ * The consumer owns the meaning: this reports each date whose state should
+ * change, once per gesture, and asks how each cell should look.
  *
  * The chrome is the shared MonthCard and the cells are the handoff's 44px
  * radius-10 tiles. The `soft` variant this carried while the two screens were
@@ -64,22 +59,27 @@ export function PaintCalendar({
   month,
   onMonthChange,
   look,
+  isOn,
+  canPaint,
   onPaint,
   onPaintEnd,
   cellContent,
-  directional = false,
 }: {
   month: string;                       // YYYY-MM
   onMonthChange: (month: string) => void;
   look: (date: string) => CellLook;
-  onPaint: (date: string, how: PaintHow) => void;
+  /** Whether a day is chosen now. The first day of a gesture is asked, and the answer turned round is what the gesture does. */
+  isOn: (date: string) => boolean;
+  /** False for a day that cannot be chosen: a gesture passes over it. */
+  canPaint?: (date: string) => boolean;
+  onPaint: (date: string, on: boolean) => void;
   onPaintEnd?: () => void;
   cellContent?: (date: string, day: number) => ReactNode;
-  /** The first direction of each touch decides: sideways selects, up or down scrolls. */
-  directional?: boolean;
 }) {
   const painting = useRef(false);
   const swept = useRef<Set<string>>(new Set());
+  /** What this gesture does, once its first day has said. */
+  const choosing = useRef<boolean | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const { daysInMonth, leadingBlanks } = monthShape(month);
@@ -87,10 +87,19 @@ export function PaintCalendar({
   const dateUnder = (x: number, y: number) =>
     document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-date]")?.dataset.date ?? null;
 
-  const sweep = (date: string, how: PaintHow) => {
-    if (swept.current.has(date)) return;   // one toggle per day per gesture
+  const begin = () => {
+    painting.current = true;
+    swept.current.clear();
+    choosing.current = null;
+  };
+
+  const sweep = (date: string) => {
+    if (swept.current.has(date)) return;   // once per day per gesture
     swept.current.add(date);
-    onPaint(date, how);
+    if (canPaint && !canPaint(date)) return;
+    const on = isOn(date);
+    choosing.current ??= !on;
+    if (on !== choosing.current) onPaint(date, choosing.current);
   };
 
   const end = () => {
@@ -100,12 +109,12 @@ export function PaintCalendar({
   };
 
   // The touch listeners are bound once; they call this render's functions.
-  const live = useRef({ sweep, end, onPaint, onPaintEnd });
-  useEffect(() => { live.current = { sweep, end, onPaint, onPaintEnd }; });
+  const live = useRef({ begin, sweep, end });
+  useEffect(() => { live.current = { begin, sweep, end }; });
 
   useEffect(() => {
     const grid = gridRef.current;
-    if (!directional || !grid) return;
+    if (!grid) return;
 
     let scrolledAt = -Infinity;
     const onScroll = () => { scrolledAt = performance.now(); };
@@ -148,9 +157,8 @@ export function PaintCalendar({
         }
         if (!sideways) { g.mode = "scroll"; return; }
         g.mode = "select";
-        painting.current = true;
-        swept.current.clear();
-        if (g.start) live.current.sweep(g.start, "drag");
+        live.current.begin();
+        if (g.start) live.current.sweep(g.start);
       }
       if (g.mode === "scroll") return;
       if (e.cancelable) e.preventDefault();
@@ -159,7 +167,7 @@ export function PaintCalendar({
       const steps = Math.max(1, Math.ceil(Math.hypot(t.clientX - g.lastX, t.clientY - g.lastY) / 12));
       for (let i = 1; i <= steps; i++) {
         const d = dateUnder(g.lastX + ((t.clientX - g.lastX) * i) / steps, g.lastY + ((t.clientY - g.lastY) * i) / steps);
-        if (d) live.current.sweep(d, "drag");
+        if (d) live.current.sweep(d);
       }
       g.lastX = t.clientX;
       g.lastY = t.clientY;
@@ -180,8 +188,9 @@ export function PaintCalendar({
       if (!was.calm || scrolledAt >= was.at || !was.start) return;
       if (Math.hypot(t.clientX - was.x, t.clientY - was.y) >= LOCK_AT) return;
       if (e.cancelable) e.preventDefault();   // no click or mouse events after it
-      live.current.onPaint(was.start, "tap");
-      live.current.onPaintEnd?.();
+      live.current.begin();
+      live.current.sweep(was.start);
+      live.current.end();
     };
 
     const onCancel = (e: TouchEvent) => { if (mine(e)) drop(); };
@@ -200,26 +209,25 @@ export function PaintCalendar({
       grid.removeEventListener("touchcancel", onCancel);
       drop();
     };
-  }, [directional]);
+  }, []);
 
-  // With `directional` a finger is the touch listeners' alone; this is the mouse.
-  const ours = (e: PointerEvent) => !directional || e.pointerType === "mouse";
+  // A finger is the touch listeners' alone; this is the mouse.
+  const ours = (e: PointerEvent) => e.pointerType === "mouse";
 
   const paint = {
     onPointerDown: (e: PointerEvent) => {
       if (!ours(e)) return;
       const d = dateUnder(e.clientX, e.clientY);
       if (!d) return;
-      painting.current = true;
-      swept.current.clear();
+      begin();
       // Keeps the gesture ours even if the finger leaves the grid.
       gridRef.current?.setPointerCapture(e.pointerId);
-      sweep(d, "tap");                 // a tap is a one-cell drag
+      sweep(d);                        // a click is a one-cell drag
     },
     onPointerMove: (e: PointerEvent) => {
       if (!painting.current || !ours(e)) return;
       const d = dateUnder(e.clientX, e.clientY);
-      if (d) sweep(d, "drag");
+      if (d) sweep(d);
     },
     onPointerUp: (e: PointerEvent) => { if (ours(e)) end(); },
     onPointerCancel: (e: PointerEvent) => { if (ours(e)) end(); },
@@ -230,7 +238,7 @@ export function PaintCalendar({
     <div
       ref={gridRef}
       data-calendar-grid
-      className={`grid select-none grid-cols-7 gap-[2px] ${directional ? "touch-pan-y" : "touch-none"}`}
+      className="grid touch-pan-y select-none grid-cols-7 gap-[2px]"
       {...paint}
     >
       {Array.from({ length: leadingBlanks }, (_, i) => (

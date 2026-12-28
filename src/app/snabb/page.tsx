@@ -126,15 +126,14 @@ const hoursOk = (card: CardState) => !card.customGap || parseHours(card.customGa
 const svNumber = (h: number) => String(Math.round(Math.max(0, h) * 100) / 100).replace(".", ",");
 
 /* ── DayPainter: Skapa Pass's calendar, past days allowed ──
-   The first direction of a touch decides (PaintCalendar `directional`): a tap toggles one day,
-   a sideways start selects every day the finger then passes, an up-or-down start only scrolls.
-   A drag adds days and never takes one away. */
+   A tap toggles one day. A sideways drag chooses, or clears, every day it passes: the first day
+   touched decides which. An up-or-down start only scrolls (PaintCalendar). */
 
 function DayPainter({
-  selected, onToggle,
+  selected, onSet,
 }: {
   selected: Set<string>;
-  onToggle: (date: string) => void;
+  onSet: (date: string, on: boolean) => void;
 }) {
   const today = stockholmToday();
   const [month, setMonth] = useState(() => today.slice(0, 7));
@@ -142,8 +141,8 @@ function DayPainter({
     <PaintCalendar
       month={month}
       onMonthChange={setMonth}
-      onPaint={(date, how) => { if (how === "tap" || !selected.has(date)) onToggle(date); }}
-      directional
+      isOn={(date) => selected.has(date)}
+      onPaint={onSet}
       look={(date) => {
         const on = selected.has(date);
         return {
@@ -437,11 +436,11 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
   }, [reload]);
 
   /* A drag crosses several days before React re-renders, so each toggle reads the latest set. */
-  function toggleDay(date: string) {
+  function setDay(date: string, on: boolean) {
     forgetRemoved(date);
     setSelectedDays((prev) => {
       const next = new Set(prev);
-      if (next.has(date)) next.delete(date); else next.add(date);
+      if (on) next.add(date); else next.delete(date);
       return next;
     });
   }
@@ -866,7 +865,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
             )}
           </div>
           <div className="p-[14px]">
-            <DayPainter selected={selectedDays} onToggle={toggleDay} />
+            <DayPainter selected={selectedDays} onSet={setDay} />
           </div>
         </Card>
       </div>

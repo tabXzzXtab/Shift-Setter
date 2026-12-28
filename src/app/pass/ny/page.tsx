@@ -169,9 +169,8 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
     }));
   }
 
-  function toggleDay(date: string) {
-    if (isClosed(date)) return;
-    setDays((d) => (d.includes(date) ? d.filter((x) => x !== date) : [...d, date]));
+  function setDay(date: string, on: boolean) {
+    setDays((d) => (on ? (d.includes(date) ? d : [...d, date]) : d.filter((x) => x !== date)));
   }
 
   // THE FIRST-LAUNCH TOUR. It rings two days for the leader to tap themselves
@@ -347,7 +346,10 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
           <PaintCalendar
             month={month}
             onMonthChange={setMonth}
-            onPaint={toggleDay}
+            isOn={(date) => days.includes(date)}
+            // The days drawn as out of reach are: a drag passes over them.
+            canPaint={(date) => date >= today && !isClosed(date)}
+            onPaint={setDay}
             look={(date) => {
               const on = days.includes(date);
               const shut = isClosed(date);

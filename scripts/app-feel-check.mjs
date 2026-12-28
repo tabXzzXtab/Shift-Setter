@@ -99,10 +99,10 @@ const T = {
     }));
   },
 
-  /** Tap, drag and scroll on both calendars. Chromium: real touch goes through CDP. */
+  /** Tap, drag and scroll on all three calendars. Chromium: real touch goes through CDP. */
   async calendar() {
     const SIZES = [["notch", 390, 844], ["island", 393, 852], ["se", 375, 667]];
-    const CALENDARS = [["Skiftfabrik", ADMIN, "/snabb/", / vald$/, /inte vald$/], ["Tillgänglighet", WORKERS[3], "/min-kalender/", /kan jobba$/, /^$/]];
+    const CALENDARS = [["Skiftfabrik", ADMIN, "/snabb/", / vald$/, /inte vald$/], ["Tillgänglighet", WORKERS[3], "/min-kalender/", /kan jobba$/, /^$/], ["Skapa pass", ADMIN, "/pass/ny/", / vald$/, /inte vald$/]];
     await Promise.all(CALENDARS.map(async ([title, who, path, yes, no]) => {
       const first = await phone(chromium);
       await login(first, who);

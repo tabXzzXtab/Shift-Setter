@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { C, Segmented, SoftNotice } from "./soft";
-import { PaintCalendar, type PaintHow } from "./paint-calendar";
+import { PaintCalendar } from "./paint-calendar";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { addDays, stockholmToday } from "@/lib/dates";
 import { useAccount } from "@/lib/account";
@@ -24,8 +24,9 @@ type Marks = Record<string, Mark>;
  *
  * The grid and the gesture come from PaintCalendar, shared with Skiftfabrik and
  * the leader's day picker: one interaction, so one place it can be wrong. A tap
- * toggles a day; a sideways drag marks days and never clears one; an
- * up-or-down start only scrolls (owner, 2026-12-28).
+ * toggles a day; a sideways drag from an unmarked day marks every day it
+ * passes, and from a marked one clears them; an up-or-down start only scrolls
+ * (owner, 2026-12-28). "Marked" is marked as what the switch above says.
  *
  * The three states are told apart by fill, not by colour alone: solid accent
  * is can-work, a ringed stop fill is cannot, panel is unsaid.
@@ -86,13 +87,11 @@ export function Tillganglighet() {
     return () => { active = false; };
   }, [workerId, first, daysInMonth]);
 
-  function paint(date: string, how: PaintHow) {
-    if (how === "drag" && marks[date] === mode) return;   // a drag never clears
+  function paint(date: string, on: boolean) {
     touched.current.add(date);
     setMarks((m) => {
       const next = { ...m };
-      if (how === "tap" && next[date] === mode) delete next[date];   // over it again to clear
-      else next[date] = mode;
+      if (on) next[date] = mode; else delete next[date];
       return next;
     });
   }
@@ -180,9 +179,10 @@ export function Tillganglighet() {
         <PaintCalendar
           month={month}
           onMonthChange={setMonth}
+          isOn={(date) => marks[date] === mode}
+          canPaint={(date) => date >= today}
           onPaint={paint}
           onPaintEnd={() => setGestures((n) => n + 1)}
-          directional
           look={(date) => {
             const mark = marks[date];
             const past = date < today;
