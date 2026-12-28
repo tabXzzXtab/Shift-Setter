@@ -38,20 +38,24 @@ export default function AterstallLosenordPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (password.length < MIN || password.length > MAX) {
+    // Trimmed, as the login trims (src/app/login/page.tsx): a password saved
+    // with a trailing space could never be typed back in once login strips it.
+    const pw = password.trim();
+    const again = repeat.trim();
+    if (pw.length < MIN || pw.length > MAX) {
       setError(`Lösenordet måste vara ${MIN}-${MAX} tecken.`);
       return;
     }
     // Typed blind and twice, because the only way back from a typo is the whole
     // flow again -- a new mail, a new link.
-    if (password !== repeat) {
+    if (pw !== again) {
       setError("Lösenorden är inte lika.");
       return;
     }
 
     setSaving(true);
     setError(null);
-    const { error: err } = await getSupabase().auth.updateUser({ password });
+    const { error: err } = await getSupabase().auth.updateUser({ password: pw });
     if (err) {
       setError("Kunde inte spara lösenordet. Begär en ny länk och försök igen.");
       setSaving(false);

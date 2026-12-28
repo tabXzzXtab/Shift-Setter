@@ -38,6 +38,9 @@ workflows:
         BUNDLE_ID: se.bellaserviceab.urkoll
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
+        # The Supabase project urkoll.se talks to. Not a secret: it is in
+        # every bundle's URL. The build refuses any other.
+        EXPECTED_SUPABASE_REF: ahujmzahjuvnlzbyyycc
       node: 22
       xcode: latest
     # Manual: a store build is a decision, not a side effect of a push to main
@@ -46,10 +49,28 @@ workflows:
       - name: Install dependencies
         script: npm ci
 
-      - name: Build the static export
+      - name: Check the Supabase values
+        # Set is not the same as right. A URL for another project, or a key
+        # that project does not accept, builds an app whose every login fails
+        # -- and before 2026-12-28 the app showed that as "Fel e-post eller
+        # lösenord", indistinguishable from a typo. So the build checks both
+        # against the live project before anything is compiled.
         script: |
           test -n "$NEXT_PUBLIC_SUPABASE_URL" || { echo "NEXT_PUBLIC_SUPABASE_URL is not set"; exit 1; }
           test -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" || { echo "NEXT_PUBLIC_SUPABASE_ANON_KEY is not set"; exit 1; }
+          case "$NEXT_PUBLIC_SUPABASE_URL" in
+            "https://$EXPECTED_SUPABASE_REF.supabase.co"|"https://$EXPECTED_SUPABASE_REF.supabase.co/") ;;
+            *) echo "NEXT_PUBLIC_SUPABASE_URL is not https://$EXPECTED_SUPABASE_REF.supabase.co (check for another project, a typo or stray whitespace)"; exit 1 ;;
+          esac
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/settings" -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY")
+          if [ "$CODE" != "200" ]; then
+            echo "Supabase project $EXPECTED_SUPABASE_REF refused NEXT_PUBLIC_SUPABASE_ANON_KEY (HTTP $CODE): it is not this project's anon key"
+            exit 1
+          fi
+          echo "Supabase: project $EXPECTED_SUPABASE_REF, anon key accepted"
+
+      - name: Build the static export
+        script: |
           npm run build
 
       - name: Copy the build into the iOS project

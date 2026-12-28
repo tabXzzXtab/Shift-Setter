@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { loginFel } from "@/lib/login-fel";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
 import {
@@ -27,7 +28,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; detail: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Every logged-out arrival starts on the welcome screen. Nothing is stored:
   // a session lasts until somebody logs out, so this is met on a first visit,
@@ -45,13 +46,27 @@ export default function LoginPage() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
-    const { error } = await getSupabase().auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    if (error) {
-      // Not distinguishing "no such user" from "wrong password".
-      setError("Fel e-post eller lösenord.");
+    // BOTH trimmed. A password pasted from the credential block on a phone
+    // brings a space or a line break with it, and Supabase compares it byte
+    // for byte: "abc " is a wrong password. That was the TestFlight login
+    // failure of 2026-12-28, reproduced in the shell. No password this app
+    // creates or accepts begins or ends with whitespace (Återställ lösenord
+    // trims too), so nothing real is lost.
+    let result;
+    try {
+      result = await getSupabase().auth.signInWithPassword({
+        email: email.trim(),
+        password: password.trim(),
+      });
+    } catch (thrown) {
+      setError(loginFel(thrown));
+      setSubmitting(false);
+      return;
+    }
+    if (result.error) {
+      // Wrong credentials still do not say which half was wrong; every other
+      // failure says what it is (src/lib/login-fel.ts).
+      setError(loginFel(result.error));
       setSubmitting(false);
       return;
     }
@@ -87,7 +102,12 @@ export default function LoginPage() {
 
       {error && (
         <div className="pb-[14px]">
-          <SoftNotice tone="stop">{error}</SoftNotice>
+          <SoftNotice tone="stop">
+            {error.text}
+            <span data-login-detail className="mt-1 block text-[13px] font-medium opacity-80">
+              {error.detail}
+            </span>
+          </SoftNotice>
         </div>
       )}
 
@@ -97,6 +117,12 @@ export default function LoginPage() {
             <SoftField label="E-post">
               <SoftInput
                 type="email"
+                inputMode="email"
+                // iOS capitalises the first letter and "corrects" an address
+                // into a word; neither belongs in an e-mail field.
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 autoComplete="email"
                 placeholder="namn@bolaget.se"

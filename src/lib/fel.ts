@@ -53,6 +53,9 @@ const TABLE: [string, string][] = [
   ["Invalid Refresh Token", "Din inloggning har gått ut. Logga in igen."],
   ["Failed to fetch", "Ingen kontakt med servern. Kontrollera nätet och försök igen."],
   ["NetworkError", "Ingen kontakt med servern. Kontrollera nätet och försök igen."],
+  // Safari's and the iOS app's own words for the same failed fetch.
+  ["Load failed", "Ingen kontakt med servern. Kontrollera nätet och försök igen."],
+  ["Invalid API key", "Appen kommer inte åt servern: API-nyckeln i den här appversionen är ogiltig. Kontakta UrKoll."],
 
   // The onboarding PIN gate, refused by verify-pin's attempt ceiling rather
   // than by Postgres. It is here and not in the page because the gate has two
