@@ -505,6 +505,7 @@ export function HomeArbetare() {
           {[
             { href: "/mina-pass", label: "Mina Pass" },
             { href: "/min-kalender", label: "Arbetsdagar" },
+            { href: "/timmar", label: "Timmar" },
           ].map((row, i) => (
             <div key={row.href}>
               {i > 0 && <div className="ml-[18px] h-px" style={{ background: HAIRLINE }} />}

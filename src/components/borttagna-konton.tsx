@@ -10,6 +10,7 @@ import { fel } from "@/lib/fel";
 
 type Borttaget = {
   id: string;
+  worker_id: string | null;
   name: string;
   role: Role;
   deleted_at: string;
@@ -88,11 +89,12 @@ export function BorttagnaKonton({ query, onCount }: { query: string; onCount: (n
             <div className="text-[14px] font-medium" style={{ color: C.text2 }}>
               Borttaget konto · {ROLE_LABEL[r.role]}
             </div>
-            {r.pay_details && (
-              <div className="pt-3">
+            <div className="flex flex-col gap-2 pt-3">
+              {r.worker_id && <SecondaryButton href={`/timmar?person=${r.worker_id}`}>Timmar</SecondaryButton>}
+              {r.pay_details && (
                 <SecondaryButton onClick={() => { setError(null); setOpen(r); }}>Visa bankuppgifter</SecondaryButton>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         ))}
       </div>

@@ -765,7 +765,63 @@ select pg_temp.ok(
   (select count(*) from public.worker) = 1,
   'RLS.worker_sees_only_self', 'a worker must never see a colleague''s personal data');
 
+-- ============================================================================
+-- THE HOUR LOG (hour_log): one view, and the database tells its readers apart
+-- ============================================================================
+select pg_temp.ok(
+  (select count(*) > 0 and bool_and(worker_id = app.current_worker_id()) from public.hour_log),
+  'LOG.a_worker_reads_only_their_own', 'no colleague''s day is in it');
+select pg_temp.ok(
+  (select hours is null and not filed and stage is null from public.hour_log
+   where work_date = app.stockholm_today() - 3),
+  'LOG.a_day_not_filed_has_no_number', 'the day is there, and says nothing about hours');
+select pg_temp.ok(
+  (select hours = 8.00 and filed from public.hour_log where work_date = app.stockholm_today() - 1),
+  'LOG.the_filed_number', 'the filed hours appear once a document covers the day');
+select pg_temp.act_as((select v from fx where k = 'leaderA'));
+select pg_temp.ok(
+  not exists (select 1 from public.hour_log where worker_id is distinct from app.current_worker_id()),
+  'LOG.a_leader_reads_only_their_own', 'an arbetsledare runs days, not the payroll');
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.ok(
+  (select h.hours is null from public.hour_log h join public.worker w on w.id = h.worker_id
+   join fx on fx.v = w.account_id where fx.k = 'w3' and h.work_date = app.stockholm_today() - 3),
+  'LOG.an_unconfirmed_day_has_no_number', 'hours somebody typed are no claim until the day is confirmed');
+select pg_temp.ok(
+  (select h.hours = 8.00 and h.stage is not null from public.hour_log h join public.worker w on w.id = h.worker_id
+   join fx on fx.v = w.account_id where fx.k = 'w3' and h.work_date = app.stockholm_today() - 1),
+  'LOG.an_admin_sees_the_stage', 'an admin reads the hours and who has stood behind them');
 reset role;
+select pg_temp.ok(
+  not exists (select 1 from unnest(array['insert', 'update', 'delete', 'truncate']) p, unnest(array['authenticated', 'anon']) r
+              where has_table_privilege(r, 'public.hour_log', p))
+  and not has_table_privilege('anon', 'public.hour_log', 'select')
+  and not has_table_privilege('authenticated', 'app.filed_hours', 'select'),
+  'LOG.read_only', 'the log is read, never written, and only by somebody signed in');
+
+-- A figure moved after the document was made. The worker keeps reading what the
+-- document says; the admin reads what the day says now.
+savepoint moved;
+set constraints all immediate;
+alter table public.tilldelning disable trigger user;
+update public.tilldelning t set confirmed_hours = 6
+from public.worker w, fx
+where w.id = t.worker_id and fx.v = w.account_id and fx.k = 'w3' and t.work_date = app.stockholm_today() - 1;
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w3'));
+select pg_temp.ok(
+  (select confirmed_hours = 8.00 from public.my_shift where work_date = app.stockholm_today() - 1),
+  'I10.the_number_is_the_filed_one', 'an edit after filing does not change what was filed');
+select pg_temp.ok(
+  (select hours = 8.00 from public.hour_log where work_date = app.stockholm_today() - 1),
+  'LOG.the_worker_reads_what_was_filed', 'the log and Mina Pass say the same number');
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.ok(
+  (select h.hours = 6 from public.hour_log h join public.worker w on w.id = h.worker_id
+   join fx on fx.v = w.account_id where fx.k = 'w3' and h.work_date = app.stockholm_today() - 1),
+  'LOG.the_admin_reads_the_day', 'the admin reads the figure as it stands');
+reset role;
+rollback to savepoint moved;
 
 -- Soft-delete project A: its shifts must count nowhere.
 update public.project set deleted_at = now()
@@ -776,6 +832,8 @@ select pg_temp.act_as((select v from fx where k = 'w2'));
 select pg_temp.ok(
   (select count(*) from public.my_shift) = 0,
   'I8.deleted_project_counts_nowhere', 'a deleted project vanishes from every read');
+select pg_temp.ok((select count(*) from public.hour_log) = 0,
+  'LOG.a_deleted_project_counts_nowhere', 'invariant 8 holds in the hour log too');
 reset role;
 
 update public.project set deleted_at = null
@@ -5408,6 +5466,12 @@ select pg_temp.ok(
   'TENANT.another_tenants_projects_are_invisible',
   'an admin must not see a project belonging to another company');
 
+-- The hour log, from a third company. After the line above for the same reason.
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777a');
+select pg_temp.ok((select count(*) from public.hour_log) = 0,
+  'LOG.another_company_reads_nothing', 'another company''s admin gets no row of it');
+select pg_temp.act_as((select v from fx where k = 'admin'));
+
 -- ---- BOLAG SETTINGS: company-wide, admin-written (20261128190000) ---------
 -- The first three reads name the suite's own company: they are about writing
 -- and reading, and leave cross-company visibility to other_company_cannot_read.
@@ -6783,6 +6847,11 @@ select pg_temp.act_as((select v from fx where k = 'admin'));
 select pg_temp.ok(
   (select n.name = b.name || ' (borttaget konto)' from public.worker_name n join shut_before b on b.worker_id = n.id),
   'SHUT.the_name_stays_on_the_records', 'a record names who did the work, and that the account is gone');
+select pg_temp.ok(
+  (select count(*) > 0 and bool_and(h.worker_name like '% (borttaget konto)') and coalesce(sum(h.hours), 0) > 0
+   from public.hour_log h join public.worker w on w.id = h.worker_id
+   where w.account_id = (select v from fx where k = 'w1')),
+  'LOG.a_deleted_accounts_log_remains', 'the admin can still see and export what they worked');
 select pg_temp.ok(
   not exists (select 1 from public.worker_roster r join shut_before b on b.worker_id = r.id),
   'SHUT.nobody_can_pick_them', 'a deleted person is in no list of people to place');

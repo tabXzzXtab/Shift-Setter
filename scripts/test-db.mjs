@@ -719,7 +719,7 @@ const CONTROLS = [
    async (client) => {
      const { rows } = await client.query(
        `select pg_get_viewdef('public.my_shift'::regclass, true) as d`);
-     const mask = /CASE\s+WHEN \(EXISTS \( SELECT 1\s+FROM arbetsdagbok a\s+WHERE a\.project_id = p\.project_id AND p\.work_date <@ a\.covered\)\) THEN t\.confirmed_hours\s+ELSE NULL::numeric\s+END AS confirmed_hours/;
+     const mask = /CASE\s+WHEN \(EXISTS \( SELECT 1\s+FROM arbetsdagbok a\s+WHERE a\.project_id = p\.project_id AND p\.work_date <@ a\.covered\)\) THEN [\s\S]*?\s+END AS confirmed_hours/;
      if (!mask.test(rows[0].d)) throw new Error("control text no longer present in public.my_shift");
      return "create or replace view public.my_shift with (security_invoker = false) as " +
             rows[0].d.replace(mask, "t.confirmed_hours::numeric AS confirmed_hours");
@@ -1577,6 +1577,52 @@ const CONTROLS = [
    "alter table public.personal_event disable trigger brand_shade; " +
    "alter table public.personal_event add constraint personal_event_colour_in_palette check (colour <> '#123456')",
    "PERSONAL.an_old_shade_becomes_its_new_one"],
+
+  // ---- Timmar (20261228230000) ---------------------------------------------
+  ["hour log -- no number before the day is filed",
+   perturbView("public.hour_log", "WHEN f.filed THEN", "WHEN (NOT f.filed) THEN t.confirmed_hours WHEN f.filed THEN"),
+   "LOG.a_day_not_filed_has_no_number"],
+
+  ["hour log -- a worker reads their own rows",
+   perturbView("public.hour_log", "(app.is_admin() OR (t.worker_id = app.current_worker_id()))", "true"),
+   "LOG.a_worker_reads_only_their_own"],
+
+  ["hour log -- an arbetsledare is not an admin of it",
+   perturbView("public.hour_log", "(app.is_admin() OR (t.worker_id = app.current_worker_id()))",
+               "(app.is_staff() OR (t.worker_id = app.current_worker_id()))"),
+   "LOG.a_leader_reads_only_their_own"],
+
+  ["hour log -- no number on a day nobody has confirmed",
+   perturbView("public.hour_log", "WHEN (pd.stage IS NOT NULL) THEN", "WHEN true THEN"),
+   "LOG.an_unconfirmed_day_has_no_number"],
+
+  ["hour log -- it stays inside the tenancy",
+   perturbView("public.hour_log", "app.in_tenant(t.tenant_id)", "true"),
+   "LOG.another_company_reads_nothing"],
+
+  ["hour log -- it is read and never written",
+   "grant update on public.hour_log to authenticated",
+   "LOG.read_only"],
+
+  ["invariant 10 -- the number is the one that was filed",
+   perturbView("public.my_shift", "SELECT f.hours", "SELECT t.confirmed_hours AS hours"),
+   "I10.the_number_is_the_filed_one"],
+
+  ["hour log -- the worker's number is the one that was filed",
+   perturbView("public.hour_log", "SELECT fh.hours", "SELECT t.confirmed_hours AS hours"),
+   "LOG.the_worker_reads_what_was_filed"],
+
+  ["hour log -- filing writes the number down",
+   "alter table public.arbetsdagbok disable trigger zz_file_the_hours",
+   "I10.hours_shown_once_filed"],
+
+  ["hour log -- a deleted project is not in it",
+   perturbView("public.hour_log", "AND (pr.deleted_at IS NULL)", ""),
+   "LOG.a_deleted_project_counts_nowhere"],
+
+  ["hour log -- a deleted account stays in it",
+   perturbView("public.hour_log", "(w.id = t.worker_id)", "((w.id = t.worker_id) AND (w.deleted_at IS NULL))"),
+   "LOG.a_deleted_accounts_log_remains"],
 
   // ---- Radera mitt konto (20261228200000) ----------------------------------
   ["radera -- nothing runs on a timer",

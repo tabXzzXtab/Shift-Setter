@@ -2113,6 +2113,24 @@ export type Database = {
           },
         ]
       }
+      hour_log: {
+        Row: {
+          break_minutes: number | null
+          company: string | null
+          end_time: string | null
+          filed: boolean | null
+          hours: number | null
+          id: string | null
+          project_id: string | null
+          project_name: string | null
+          stage: Database["public"]["Enums"]["day_stage"] | null
+          start_time: string | null
+          work_date: string | null
+          worker_id: string | null
+          worker_name: string | null
+        }
+        Relationships: []
+      }
       my_notification: {
         Row: {
           created_at: string | null

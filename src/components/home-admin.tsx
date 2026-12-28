@@ -46,6 +46,8 @@ const MENU = [
   // not one. Granska Pass is still a page -- it is where a day is reviewed --
   // but it is reached from the queue that names the day, not from here.
   { href: "/historik", label: "Bekräftelser" },
+  // Everybody's month, then one person's: what payroll is worked from.
+  { href: "/timmar", label: "Timmar" },
 ];
 
 // Behind the profile icon, not in the hamburger. The menu is the work --

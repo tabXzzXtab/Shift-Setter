@@ -55,4 +55,24 @@ export async function shareNativeFile(uri: string, title: string): Promise<Share
   }
 }
 
+/**
+ * A finished file to the person: the share sheet in the app, a download on the
+ * web. Closing the sheet is not a failure.
+ */
+export async function saveFile(bytes: Uint8Array, name: string, type: string): Promise<void> {
+  if (isNative()) {
+    await shareNativeFile(await writeNativeFile(bytes, name), name);
+    return;
+  }
+  const href = URL.createObjectURL(new Blob([bytes.slice().buffer as ArrayBuffer], { type }));
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Safari still needs the address when the click is handled.
+  setTimeout(() => URL.revokeObjectURL(href), 10000);
+}
+
 export { isNative };

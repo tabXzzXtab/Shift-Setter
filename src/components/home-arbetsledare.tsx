@@ -20,6 +20,7 @@ const MENU = [
   // hamburger is what the merge removes. The route still exists, because the
   // arbetare's landing page opens it as a grouped row.
   { href: "/mina-pass", label: "Mina Pass" },
+  { href: "/timmar", label: "Mina timmar" },
   // Both roles read the log, scoped to the projects they are on -- day_history
   // answers the same question for the leader and the owner, so this is the
   // same page the admin opens and not a second version of it.

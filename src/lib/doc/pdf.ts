@@ -54,7 +54,7 @@ const RULE_FOOT = rgb(0xcf / 255, 0xcf / 255, 0xcf / 255);
  * their ASCII equivalent and anything still unencodable becomes a question
  * mark -- a wrong glyph in one cell beats no document at all.
  */
-function winAnsi(text: string): string {
+export function winAnsi(text: string): string {
   return (text ?? "")
     .replace(/[–—]/g, "-")     // en/em dash
     .replace(/[‘’]/g, "'")

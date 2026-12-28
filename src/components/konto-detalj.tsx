@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  C, Avatar, Card, PrimaryButton, SHADOW, SectionLabel, SoftField, SoftInput, SoftNotice, SoftScreen, SoftSelect, SoftToast, Switch,
+  C, Avatar, Card, PrimaryButton, SHADOW, SecondaryButton, SectionLabel, SoftField, SoftInput, SoftNotice, SoftScreen, SoftSelect, SoftToast, Switch,
 } from "@/components/soft";
 import { CardTitle } from "@/components/card-title";
 import { getSupabase } from "@/lib/supabase/client";
@@ -86,6 +86,7 @@ type Konto = {
   role: Role;
   active: boolean;
   avatar_path: string | null;
+  worker_id: string | null;
 };
 
 export function KontoDetalj({ askedId }: { askedId: string | null }) {
@@ -120,7 +121,7 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
       const sb = getSupabase();
       const [{ data: k, error: kErr }, { data: p, error: pErr }] = await Promise.all([
         sb.from("account_directory")
-          .select("id, name, email, role, active, avatar_path")
+          .select("id, name, email, role, active, avatar_path, worker_id")
           .eq("id", target).maybeSingle(),
         sb.from("profile").select("*").eq("account_id", target).maybeSingle(),
       ]);
@@ -495,6 +496,14 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
           </p>
         )}
       </div>
+
+      {row.worker_id && (isSelf || isAdmin) && (
+        <div className="px-4 pt-[26px]">
+          <SecondaryButton href={isAdmin ? `/timmar?person=${row.worker_id}` : "/timmar"}>
+            {isSelf ? "Mina timmar" : "Timmar"}
+          </SecondaryButton>
+        </div>
+      )}
 
       {/* On your own account only (App Store 5.1.1(v)). Somebody else's is
           deleted from Alla Konton. */}

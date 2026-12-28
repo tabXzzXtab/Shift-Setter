@@ -1079,6 +1079,32 @@ the obvious manual attempt fail — a company's last admin cannot be deleted, so
 the tenancy cannot be emptied first. Clearing a demo means lifting that guard
 deliberately, and nothing does it for you.
 
+## 6d-2. Timmar — a month of hours, per person
+
+`/timmar` (owner, 2026-12-28), built only on what is already recorded. All
+three home menus link to it, and so does the profile: the admin's link on
+somebody's account opens that person, and so does a card under Borttagna konton.
+
+| Reader | What they get |
+|---|---|
+| Anybody | their own month: every shift worked, project, start–end, break, hours, and the sum. A day not filed says **Ej fastställt** and carries no number (invariant 10) |
+| An admin | everybody in their company with the month's sums, then one person day by day with the stage (**Bekräftad av arbetsledare**, **Godkänd**). Deleted accounts are in it, marked. No number on a day nobody has confirmed |
+
+`public.hour_log` decides all of that; the screen masks nothing. The times are
+the ones the Arbetsdagbok prints.
+
+**The filed number is written down when it is filed.** `app.filed_hours` takes
+every row's hours the moment an Arbetsdagbok covering its day is generated, and
+Timmar and Mina Pass show a worker that figure. Before it, both showed
+`confirmed_hours` as it stood, so a stage 2 edit after the document was made
+changed the worker's figure and not the document's. The admin reads the figure
+as it stands; generating the document again files the new one. For documents
+made before 2026-12-28 the figure shown at that moment was kept.
+
+**Spara PDF** and **Spara CSV**, one person and one month at a time: the share
+sheet in the app, a download on the web. The CSV has semicolons, a decimal comma
+and a byte order mark, which is what a Swedish Excel opens as columns.
+
 ## 6e. Analytics — for the operator, about screens, not people
 
 **What is recorded.** Entering and leaving a screen, and taps on it, into `public.analytics_event` (migration `20260929100000`). A row carries the **company and the role — never the account**; there is no column for one. A screen is its **path only** (the query string is where ids live). A tap is **the kind of element** (`a`, `button`, `input`…) plus a `data-analytics` key where a screen gives one — **never its text**, because labels here are people's and projects' names; a CHECK refuses anything that is not an identifier. Coordinates are stored with the viewport size and scroll offset so they can be placed on the page.
