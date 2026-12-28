@@ -248,6 +248,7 @@ export function NyArbetareForm({
 
             <div
               data-credentials
+              data-selectable
               className="flex flex-col gap-[10px] rounded-[10px] px-4 py-[14px]"
               style={{ background: C.panel2 }}
             >

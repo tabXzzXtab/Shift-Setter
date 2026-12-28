@@ -216,6 +216,7 @@ export function InloggningsLista({
 
             {/* Password display */}
             <div
+              data-selectable
               className="rounded-[10px] px-[14px] py-[12px]"
               style={{ background: C.panel2 }}
             >

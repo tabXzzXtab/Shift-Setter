@@ -490,7 +490,7 @@ function Arbetsdagbok() {
             from the PDF, which is the thing that actually leaves the building
             (CLAUDE.md, "The Arbetsdagbok has two renderers"). */}
         <div
-          className="no-print mx-auto w-full max-w-[390px] px-4 py-4"
+          className="no-print mx-auto w-full max-w-[390px] px-4 pb-4 pt-[calc(16px+var(--page-top))]"
           style={{
             background: C.ground,
             color: C.ink,
@@ -545,7 +545,7 @@ function Arbetsdagbok() {
             )}
           </div>
         </div>
-        <div className="ad-doc mx-auto w-full max-w-[210mm]">
+        <div data-selectable className="ad-doc mx-auto w-full max-w-[210mm] pb-[var(--sab)]">
           <ArbetsdagbokDocument payload={payload} />
         </div>
       </>

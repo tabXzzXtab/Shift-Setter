@@ -115,7 +115,7 @@ export function HomeAdmin() {
   return (
     <main
       data-screen="admin"
-      className="mx-auto min-h-[844px] w-full max-w-[390px] pb-[40px]"
+      className="mx-auto min-h-dvh w-full max-w-[390px] pb-[calc(40px+var(--sab))]"
       style={{
         background: C.ground,
         color: C.ink,
@@ -134,8 +134,7 @@ export function HomeAdmin() {
       <div style={open ? { filter: "blur(2px)", opacity: 0.5 } : undefined}>
         {/* ---- top bar ---------------------------------------------------- */}
         <div
-          className="sticky top-0 z-[5] flex items-center justify-between gap-2 px-4 pb-[10px] pt-[14px]"
-          style={{ background: "rgba(247,246,243,.88)", backdropFilter: "blur(12px)" }}
+          className="app-topbar sticky top-0 z-[5] flex items-center justify-between gap-2 px-4 pb-[10px] pt-[calc(14px+var(--page-top))]"
         >
           <button
             type="button"

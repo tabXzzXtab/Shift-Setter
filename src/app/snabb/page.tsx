@@ -17,6 +17,7 @@ import {
   DEFAULT_PRESETS, DEFAULT_WORKER_OPTIONS, loadCompanySettings, type Presets, type WorkerOptions,
 } from "@/lib/presets";
 import { useAccount } from "@/lib/account";
+import { pageTop } from "@/lib/screen-edge";
 
 /* ── types ─────────────────────────────────────────────────────────── */
 
@@ -351,7 +352,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
       frame = 0;
       const strip = stripRef.current?.getBoundingClientRect();
       const cards = carouselRef.current?.getBoundingClientRect();
-      setFloating(!!strip && !!cards && strip.bottom < 8 && cards.bottom > 140);
+      setFloating(!!strip && !!cards && strip.bottom < 8 + pageTop() && cards.bottom > 140 + pageTop());
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(check); };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -735,9 +736,12 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
           data-floating-date={floating ? "shown" : "hidden"}
           className="pointer-events-none fixed left-1/2 top-0 z-40 w-full max-w-[390px]"
           style={{
-            height: "calc(84px + env(safe-area-inset-top))",
-            paddingTop: "env(safe-area-inset-top)",
-            background: "linear-gradient(to bottom, rgba(255,255,255,.96) 0%, rgba(255,255,255,.82) 48%, rgba(255,255,255,0) 100%)",
+            // From the very top of the screen, behind the clock: solid ground
+            // down past the date, and only then a fade, so nothing scrolling
+            // under it shows above or through it.
+            height: "calc(84px + var(--page-top))",
+            paddingTop: "var(--page-top)",
+            background: `linear-gradient(to bottom, ${C.ground} calc(44px + var(--page-top)), rgba(247,246,243,0) 100%)`,
             opacity: floating ? 1 : 0,
             transform: `translateX(-50%) translateY(${floating ? 0 : -12}px)`,
             transition: still ? "none" : "opacity 260ms ease, transform 320ms cubic-bezier(.22,.9,.24,1)",
@@ -1023,6 +1027,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
               Inloggning att lämna över
             </div>
             <pre
+              data-selectable
               className="whitespace-pre-wrap rounded-[10px] p-[14px] text-[15px] font-semibold"
               style={{ background: C.panel2, fontFamily: "inherit" }}
             >

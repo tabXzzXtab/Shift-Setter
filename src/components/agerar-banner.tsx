@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { C } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
+import { useLightClock } from "@/lib/screen-edge";
 
 /** Where the chosen role is kept. See the note on ROLE below. */
 export const ACTING_ROLE_KEY = "UrKoll.agerar-roll";
@@ -73,6 +74,16 @@ export function AgerarBanner() {
     return () => { live = false; };
   }, [session]);
 
+  // Dark from the top edge down, so the clock on it is light, and the screen
+  // below must not leave room for the clock a second time (globals.css).
+  useLightClock(acting !== null);
+  useEffect(() => {
+    if (!acting) return;
+    const root = document.documentElement;
+    root.dataset.agerar = "";
+    return () => { delete root.dataset.agerar; };
+  }, [acting]);
+
   if (!acting) return null;
 
   async function leave() {
@@ -88,7 +99,7 @@ export function AgerarBanner() {
   return (
     <div
       data-agerar-banner={acting.name}
-      className="sticky top-0 z-50 flex items-center justify-between gap-3 px-4 py-[10px]"
+      className="sticky top-0 z-50 flex items-center justify-between gap-3 px-4 pb-[10px] pt-[calc(10px+var(--sat))]"
       style={{ background: C.ink, color: C.surface }}
     >
       <span className="min-w-0 text-[14px] font-semibold" style={{ letterSpacing: "-.1px" }}>

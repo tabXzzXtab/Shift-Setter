@@ -302,6 +302,7 @@ before writing framework code.
 | `npm run test:race` | Two concurrent accepts on a one-slot pass, N rounds |
 | `node scripts/long-doc-check.mjs` | Print a long Arbetsdagbok; assert no header/footer overlap |
 | `node scripts/pdf-download-check.mjs <from> <to> [projekt]` | Download the PDF; assert filename, pages, bands |
+| `npm run check:safe-area` | Edge to edge in WebKit at notch, Dynamic Island and web sizes: nothing under the clock or home indicator, overlays full screen, tour steps fit. Needs the build served on `BASE_URL`; `ONLY=island` runs one size in a minute |
 | `npm run check:pdf-split` | A day taller than a page: splits at the footer, resumes under the header, loses nobody |
 
 Account creation runs through the `create-account` Edge Function, because it

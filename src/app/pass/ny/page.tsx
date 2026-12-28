@@ -645,7 +645,7 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
           the list scrolling beneath it stays legible, and above the phone's
           own home indicator. */}
       <div
-        className="sticky bottom-0 z-10 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-[22px]"
+        className="sticky bottom-0 z-10 px-4 pb-[max(16px,var(--sab))] pt-[22px]"
         style={{ background: `linear-gradient(to top, ${C.ground} 72%, rgba(247,246,243,0))` }}
       >
         {/* The ONLY things that hold the button back: what a pass cannot exist

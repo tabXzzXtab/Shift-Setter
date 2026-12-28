@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { loginFel } from "@/lib/login-fel";
+import { useLightClock } from "@/lib/screen-edge";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
 import {
@@ -78,7 +79,7 @@ export default function LoginPage() {
   return (
     <main
       data-soft-screen="Logga in"
-      className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col justify-center px-4 pb-[60px]"
+      className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col justify-center px-4 pb-[calc(60px+var(--sab))] pt-[var(--page-top)]"
       style={{
         background: C.ground,
         color: C.ink,
@@ -104,7 +105,7 @@ export default function LoginPage() {
         <div className="pb-[14px]">
           <SoftNotice tone="stop">
             {error.text}
-            <span data-login-detail className="mt-1 block text-[13px] font-medium opacity-80">
+            <span data-login-detail data-selectable className="mt-1 block text-[13px] font-medium opacity-80">
               {error.detail}
             </span>
           </SoftNotice>
@@ -201,9 +202,12 @@ function skipWelcome(): boolean {
  * would have raised.
  */
 function Welcome({ onLogin }: { onLogin: () => void }) {
+  // Orange to every edge, with a light clock on it (owner, 2026-12-28).
+  useLightClock();
   return (
     <main
       data-soft-screen="Välkommen"
+      data-page-ground="accent"
       className="flex min-h-dvh w-full justify-center"
       style={{
         background: C.accent,
@@ -211,7 +215,7 @@ function Welcome({ onLogin }: { onLogin: () => void }) {
         fontFamily: "var(--font-inter), system-ui, sans-serif",
       }}
     >
-      <div className="flex min-h-dvh w-full max-w-[420px] flex-col px-6 pb-[max(36px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
+      <div className="flex min-h-dvh w-full max-w-[420px] flex-col px-6 pb-[max(36px,calc(12px+var(--sab)))] pt-[max(24px,var(--page-top))]">
         <div className="flex-1" />
         <p
           className="text-center text-[15px] font-extrabold"

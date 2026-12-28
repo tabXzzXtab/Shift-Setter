@@ -4,12 +4,16 @@ import { useEffect } from "react";
 import { isNative } from "@/lib/native";
 import { useAuth } from "@/lib/supabase/auth";
 import { syncReminders } from "@/lib/reminders";
+import { applyClock } from "@/lib/screen-edge";
 
 /**
  * What the iOS and Android shells do that a browser tab does not. Renders
  * nothing, and does nothing at all on the website.
  *
- * - Status bar: dark text on the app's stone ground.
+ * - Status bar: no bar, only the clock on the page; dark or light by screen
+ *   (src/lib/screen-edge.ts).
+ * - html[data-native] switches off text selection and long-press callouts
+ *   (globals.css).
  * - Splash: hidden as soon as the first screen has mounted, instead of waiting
  *   out its timeout (capacitor.config.ts keeps the timeout as the fallback).
  * - Links to another site open in the system browser sheet, not inside the
@@ -18,21 +22,15 @@ import { syncReminders } from "@/lib/reminders";
  *   database, so one saved on the website still buzzes on the phone.
  */
 
-const GROUND = "#f7f6f3";
-
 export function NativeShell() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
 
   useEffect(() => {
     if (!isNative()) return;
+    document.documentElement.dataset.native = "";
+    applyClock();
     void (async () => {
-      try {
-        const { StatusBar, Style } = await import("@capacitor/status-bar");
-        // Style.Light is "for light backgrounds": dark text.
-        await StatusBar.setStyle({ style: Style.Light });
-        await StatusBar.setBackgroundColor({ color: GROUND }).catch(() => {}); // Android only
-      } catch { /* no status bar plugin: the OS default stands */ }
       try {
         const { SplashScreen } = await import("@capacitor/splash-screen");
         await SplashScreen.hide();

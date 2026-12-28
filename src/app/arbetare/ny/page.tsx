@@ -30,6 +30,7 @@ function NyArbetare() {
                 its line breaks are the format, and a proportional wrap turns a
                 password into a guess. */}
             <pre
+              data-selectable
               className="whitespace-pre-wrap rounded-[10px] p-[14px] text-[15px] font-semibold"
               style={{ background: C.panel2, fontFamily: "inherit" }}
             >

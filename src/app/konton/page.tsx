@@ -11,6 +11,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, type Role } from "@/lib/account";
 import { signAvatars } from "@/lib/avatar";
 import { fel } from "@/lib/fel";
+import { useStuck } from "@/lib/screen-edge";
 
 type Konto = {
   id: string;
@@ -85,6 +86,7 @@ function AllaKonton() {
   const [confirming, setConfirming] = useState<Konto | null>(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [searchBar, stuck] = useStuck();
 
   useEffect(() => {
     let live = true;
@@ -229,8 +231,9 @@ function AllaKonton() {
       {/* Sticky, so it is still reachable forty rows down -- which is the only
           depth at which anybody actually wants it. */}
       <div
-        className="sticky top-0 z-10 px-4 pb-[10px] pt-[18px]"
-        style={{ background: C.ground }}
+        ref={searchBar}
+        data-stuck={stuck}
+        className="app-topbar sticky top-[var(--page-top)] z-10 px-4 pb-[10px] pt-[18px]"
       >
         <SoftInput
           type="search"

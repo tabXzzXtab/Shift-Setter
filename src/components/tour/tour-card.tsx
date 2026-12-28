@@ -53,8 +53,14 @@ export function TourCard({
   const size = IMAGE_SIZE[image] ?? DEFAULT_SIZE;
   return (
     <Frame label={title} progress={progress} onClose={armed(onClose)} armedKey={[title, button, step]}>
-      <div className="flex flex-col items-center gap-9" style={{ paddingTop: "clamp(28px, 14dvh, 120px)" }}>
-        <span aria-hidden className="relative flex items-end justify-center" style={{ width: size[0], height: size[1] }}>
+      <div className="flex min-h-0 flex-[0_1_auto] flex-col items-center">
+        {/* Gives way first, then the drawing; the sentence and the buttons never. */}
+        <div className="min-h-[16px] w-full" style={{ flex: "0 1000 calc(var(--tour-h) * .14)" }} />
+        <span
+          aria-hidden
+          className="relative flex min-h-[64px] max-w-full items-end justify-center"
+          style={{ width: size[0], flex: `0 1 min(${size[1]}px, calc(var(--tour-h) * .24))` }}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element -- a static export has no image optimiser */}
           <img src={`/tour/${image}.png`} alt="" draggable={false} className="h-full w-full object-contain" />
           {image === "ritning" && (
@@ -65,6 +71,7 @@ export function TourCard({
             />
           )}
         </span>
+        <div className="w-full shrink-0" style={{ height: "clamp(18px, calc(var(--tour-h) * .046), 36px)" }} />
         <Sentence title={title} em={em} line={line} />
       </div>
       <Foot button={button} onNext={armed(onNext)} onSkip={armed(onSkip)} />
@@ -110,13 +117,13 @@ export function TourPreview({
   }, []);
   return (
     <Frame label={title} progress={progress} onClose={armed(onClose)} armedKey={[title]}>
-      <div className="flex flex-col gap-5 pt-8">
+      <div className="flex min-h-0 flex-[0_1_auto] flex-col gap-5" style={{ paddingTop: "clamp(16px, calc(var(--tour-h) * .04), 32px)" }}>
         <Sentence title={title} em={em} line={line} />
         <div
           ref={outer}
           data-tour-preview
-          className="max-h-[52dvh] overflow-y-auto overflow-x-hidden rounded-[14px]"
-          style={{ border: `1px solid ${C.border}`, background: C.surface }}
+          className="min-h-[96px] flex-[0_1_auto] overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px]"
+          style={{ maxHeight: "calc(var(--tour-h) * .56)", border: `1px solid ${C.border}`, background: C.surface }}
         >
           <div style={{ zoom }}>
             {/* The running header and footer overhang the sheet on both sides;
@@ -171,7 +178,10 @@ function Frame({
   const box = useRef<HTMLDivElement>(null);
   // The button takes focus: the screen has exactly one thing to do.
   useEffect(() => {
-    box.current?.querySelector<HTMLButtonElement>("[data-tour-next] button")?.focus();
+    // WITHOUT SCROLLING TO IT. The button is at the foot, and focusing it opened
+    // a screen taller than the phone at its bottom (TestFlight, 2026-12-28).
+    box.current?.querySelector<HTMLButtonElement>("[data-tour-next] button")?.focus({ preventScroll: true });
+    if (box.current) box.current.scrollTop = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per screen
   }, armedKey);
 
@@ -182,14 +192,25 @@ function Frame({
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="fixed inset-0 z-[80] flex flex-col overflow-y-auto"
+      className="fixed inset-0 z-[80] flex flex-col overflow-y-auto overscroll-contain"
       // A HELD-DOWN ENTER IS ONE PRESS. The button has focus, and a held key
       // repeats -- each repeat a click on whichever screen is showing by then.
       onKeyDownCapture={(e) => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
-      style={{ background: C.surface, color: C.ink, fontFamily: "var(--font-inter), system-ui, sans-serif" }}
+      style={{
+        // The height a step has to fit in. Everything below is sized from it,
+        // so a small phone gets a smaller drawing and sentence, never a scroll.
+        ["--tour-h" as string]: "calc(100dvh - var(--sat) - var(--sab))",
+        background: C.surface, color: C.ink, fontFamily: "var(--font-inter), system-ui, sans-serif",
+      }}
     >
-      <div className="mx-auto flex min-h-full w-full max-w-[390px] flex-col px-6 pb-[max(40px,env(safe-area-inset-bottom))] pt-[max(58px,env(safe-area-inset-top))]">
-        <div className="flex items-center justify-between gap-5">
+      <div
+        className="mx-auto flex h-full w-full max-w-[390px] flex-col px-6"
+        style={{
+          paddingTop: "max(clamp(20px, 6.9dvh, 58px), calc(var(--sat) + 14px))",
+          paddingBottom: "max(clamp(20px, 4.7dvh, 40px), calc(var(--sab) + 10px))",
+        }}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-5">
           {onClose ? (
             <button
               type="button"
@@ -227,12 +248,15 @@ function Frame({
 
 function Sentence({ title, em, line }: { title: string; em?: string; line?: string }) {
   return (
-    <div className="flex w-full max-w-[326px] flex-col gap-3 self-center text-left">
-      <p className="text-[27px] font-normal leading-[1.3]" style={{ textWrap: "pretty" }}>
+    <div className="flex w-full max-w-[326px] shrink-0 flex-col gap-3 self-center text-left">
+      <p
+        className="font-normal leading-[1.3]"
+        style={{ fontSize: "clamp(20px, calc(var(--tour-h) * .036), 27px)", textWrap: "pretty" }}
+      >
         {emphasise(title, em)}
       </p>
       {line && (
-        <p className="text-[17px] font-medium leading-[1.4]" style={{ color: C.text2, textWrap: "pretty" }}>{line}</p>
+        <p className="font-medium leading-[1.4]" style={{ fontSize: "clamp(15px, calc(var(--tour-h) * .023), 17px)", color: C.text2, textWrap: "pretty" }}>{line}</p>
       )}
     </div>
   );
@@ -241,8 +265,8 @@ function Sentence({ title, em, line }: { title: string; em?: string; line?: stri
 function Foot({ button, onNext, onSkip }: { button: string; onNext?: () => void; onSkip?: () => void }) {
   return (
     <>
-      <div className="min-h-[32px] flex-1" />
-      <div className="flex flex-col items-center gap-4">
+      <div className="min-h-[20px] flex-[1_0_0px]" />
+      <div className="flex shrink-0 flex-col items-center gap-4">
         <div data-tour-next className="w-full">
           <button
             type="button"

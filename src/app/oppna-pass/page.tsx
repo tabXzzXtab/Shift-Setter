@@ -252,7 +252,7 @@ function OppnaPass() {
       {toast && (
         <div
           data-toast={toast.tone}
-          className="fixed bottom-[22px] left-1/2 z-50 w-[calc(100%-32px)] max-w-[358px] -translate-x-1/2"
+          className="fixed bottom-[calc(22px+var(--sab))] left-1/2 z-50 w-[calc(100%-32px)] max-w-[358px] -translate-x-1/2"
           style={{ borderRadius: 12, boxShadow: SHADOW.hero }}
         >
           <SoftNotice tone={toast.tone}>{toast.text}</SoftNotice>

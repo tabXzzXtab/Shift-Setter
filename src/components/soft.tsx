@@ -180,7 +180,7 @@ export function SoftScreen({
   return (
     <main
       data-soft-screen={title}
-      className="mx-auto min-h-[844px] w-full max-w-[390px] pb-[40px]"
+      className="mx-auto min-h-dvh w-full max-w-[390px] pb-[calc(40px+var(--sab))]"
       style={{
         background: C.ground,
         color: C.ink,
@@ -188,7 +188,7 @@ export function SoftScreen({
         fontVariantNumeric: "tabular-nums",
       }}
     >
-      <div className={`flex items-center gap-3 px-4 pt-[14px] ${subtitle ? "pb-[6px]" : "pb-3"}`}>
+      <div className={`flex items-center gap-3 px-4 pt-[calc(14px+var(--page-top))] ${subtitle ? "pb-[6px]" : "pb-3"}`}>
         {back && <IconButton label="Tillbaka" href={back}><BackArrow /></IconButton>}
         {/* An empty title draws no heading: an end state's SoftDone carries
             the page's heading itself, centred, rather than saying it twice. */}
@@ -1275,7 +1275,7 @@ export function SoftToast({ message, onDone }: { message: string | null; onDone:
       role="status"
       aria-live="polite"
       className="animate-slideup fixed inset-x-0 z-[60] mx-auto w-[calc(100%-32px)] max-w-[358px]"
-      style={{ bottom: "calc(12px + env(safe-area-inset-bottom))" }}
+      style={{ bottom: "calc(12px + var(--sab))" }}
       onTouchStart={(e) => {
         const t = e.touches[0];
         touchStart.current = t ? { x: t.clientX, y: t.clientY } : null;
@@ -1330,13 +1330,14 @@ export function SoftDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center px-4 pb-[max(16px,calc(8px+var(--sab)))] pt-[max(16px,calc(8px+var(--sat)))]"
       style={{ background: "rgba(36,24,15,.42)" }}
       role="dialog"
       aria-modal="true"
       aria-label={label}
     >
-      {/* CAPPED AT THE VIEWPORT, 16px clear on every side, and the content
+      {/* CAPPED AT THE SCRIM'S PADDING -- 16px clear on every side, more where
+          the clock or the home indicator needs it -- and the content
           scrolls inside it. The scrim used to scroll instead, so a long list
           -- Avboka Pass on an arbetsledare, every candidate who could cover --
           carried the card's own edge and its buttons off the bottom of a
@@ -1344,7 +1345,7 @@ export function SoftDialog({
       <div
         className="w-full max-w-[358px] overflow-y-auto overscroll-contain rounded-[20px] p-5"
         style={{
-          maxHeight: "calc(100dvh - 32px)",
+          maxHeight: "100%",
           background: C.surface,
           boxShadow: SHADOW.hero,
           color: C.ink,
@@ -1448,7 +1449,7 @@ export function SoftSheet({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`absolute inset-x-0 bottom-0 mx-auto w-full max-w-[390px] px-4 pb-[22px] pt-[10px] transition-transform duration-200 ${
+        className={`absolute inset-x-0 bottom-0 mx-auto max-h-[calc(100%-var(--sat)-12px)] w-full max-w-[390px] overflow-y-auto overscroll-contain px-4 pb-[calc(22px+var(--sab))] pt-[10px] transition-transform duration-200 ${
           shown ? "translate-y-0" : "translate-y-full"
         }`}
         style={{

@@ -66,7 +66,7 @@ function Frame({ title, line, children }: { title: string; line: string; childre
   return (
     <main
       data-soft-screen="Onboarding"
-      className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col justify-center px-4 pb-[60px]"
+      className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col justify-center px-4 pb-[calc(60px+var(--sab))] pt-[var(--page-top)]"
       style={{
         background: C.ground,
         color: C.ink,
@@ -461,7 +461,7 @@ function FormFrame({
   return (
     <main
       data-soft-screen={title}
-      className="mx-auto min-h-dvh w-full max-w-[390px] pb-[40px]"
+      className="mx-auto min-h-dvh w-full max-w-[390px] pb-[calc(40px+var(--sab))]"
       style={{
         background: C.ground,
         color: C.ink,
@@ -469,7 +469,7 @@ function FormFrame({
         fontVariantNumeric: "tabular-nums",
       }}
     >
-      <div className="flex items-center gap-3 px-4 pb-[6px] pt-[14px]">
+      <div className="flex items-center gap-3 px-4 pb-[6px] pt-[calc(14px+var(--page-top))]">
         {onBack && <IconButton label="Tillbaka" onClick={onBack}><BackArrow /></IconButton>}
         <h1 className="min-w-0 flex-1 text-[22px] font-extrabold" style={{ letterSpacing: "-.7px" }}>
           {title}
@@ -630,7 +630,7 @@ function SignupForm({
               {copied ? "Kopierad" : TYPE_WORD[route]}
             </Tag>
           </div>
-          <div className="rounded-[10px] px-4 py-[14px]" style={{ background: C.panel2 }}>
+          <div data-selectable className="rounded-[10px] px-4 py-[14px]" style={{ background: C.panel2 }}>
             <div className="text-[15px] font-medium" style={{ color: C.text2 }}>
               {made.admin_email}
             </div>

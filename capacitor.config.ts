@@ -27,13 +27,15 @@ const config: CapacitorConfig = {
   appId: "se.bellaserviceab.urkoll",
   appName: "UrKoll",
   webDir: "out",
-  // Behind the page before its first paint: the splash's ground, so the
-  // hand-over from splash to app shows no flash of another colour.
-  backgroundColor: "#fffcfa",
-  // iOS: keep the page out from under the status bar and the home indicator.
-  // Most screens do not pad for env(safe-area-inset-*), and "always" makes the
-  // WebView do it for them.
-  ios: { contentInset: "always" },
+  // The page's own ground (C.ground, --page-ground in globals.css), EXACTLY.
+  // Wherever the WebView shows past the page, it must not be another colour.
+  backgroundColor: "#f7f6f3",
+  // EDGE TO EDGE. No contentInset: "always" inset the page and left a strip of
+  // the WebView above and below it. Every screen pads itself instead, by --sat
+  // and --sab (globals.css). The scroll view must stay enabled -- the document
+  // is what scrolls -- and Capacitor already turns its bounce off. A long press
+  // on a link opens no Safari preview.
+  ios: { allowsLinkPreview: false },
   android: { allowMixedContent: false },
   plugins: {
     // NativeShell hides it as soon as the first screen mounts; the duration is
@@ -45,9 +47,9 @@ const config: CapacitorConfig = {
       showSpinner: false,
       androidScaleType: "CENTER_CROP",
     },
-    // Dark text on the app's stone ground; NativeShell sets the same at
-    // runtime, this covers the launch.
-    StatusBar: { style: "LIGHT", backgroundColor: "#f7f6f3", overlaysWebView: false },
+    // The clock floats on the page, with no bar behind it. Dark text at launch;
+    // after that each screen decides (src/lib/screen-edge.ts).
+    StatusBar: { style: "LIGHT", overlaysWebView: true },
     LocalNotifications: { iconColor: "#e87a46" },
   },
 };

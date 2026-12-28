@@ -55,7 +55,7 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-utgangen={expired.name}
-      className="flex min-h-dvh items-center justify-center px-4 py-10"
+      className="flex min-h-dvh items-center justify-center px-4 pb-[calc(40px+var(--sab))] pt-[calc(40px+var(--page-top))]"
       style={{ background: C.ground }}
     >
       <div

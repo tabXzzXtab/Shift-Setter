@@ -69,6 +69,9 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  // The page runs to the edges of the phone; without this every
+  // env(safe-area-inset-*) is 0. Padding is globals.css's --sat and --sab.
+  viewportFit: "cover",
   // The colour the phone paints its chrome with when the app is installed.
   // Next wants this on viewport rather than metadata since 14.
   themeColor: "#24180f",
@@ -77,9 +80,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="sv" className={inter.variable}>
-      <body className="bg-white text-black antialiased">
+      <body className="text-black antialiased">
         <AuthProvider>
           <NativeShell />
+          {/* What scrolls up under the clock fades out there. No height at all
+              where there is no safe area, so the website draws nothing. */}
+          <div aria-hidden data-status-fade className="status-fade no-print" />
           {/* The banner is here rather than on each screen because "every
               screen" is what it has to mean: an operator inside a client's
               tenancy must be able to leave from wherever they got to, and a

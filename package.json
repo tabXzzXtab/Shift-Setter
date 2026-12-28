@@ -23,6 +23,7 @@
     "demo:accounts": "node scripts/demo-accounts.mjs",
     "demo:reset": "npm run db:sql -- --file supabase/maintenance/reset-demo-data.sql && npm run demo:accounts",
     "check:pdf-download": "node scripts/pdf-download-check.mjs",
+    "check:safe-area": "node scripts/safe-area-check.mjs",
     "check:pdf-split": "node scripts/pdf-split-check.mjs",
     "walkthrough:kalender": "node scripts/walkthrough-kalender.mjs",
     "walkthrough:brist": "node scripts/walkthrough-brist.mjs",

@@ -474,7 +474,7 @@ function Bekrafta({ askedProject, askedDate }: { askedProject: string | null; as
         is, and closes because it is a notice and not a gate.
       */}
       {dayRunning && !barGone && (
-        <div className="animate-slidedown fixed inset-x-0 top-0 z-40 px-4 pt-[10px]">
+        <div className="animate-slidedown fixed inset-x-0 top-0 z-40 px-4 pt-[calc(10px+var(--page-top))]">
           <div
             className="mx-auto flex max-w-[520px] items-center gap-[10px] rounded-[12px] py-[13px] pl-4 pr-[6px]"
             style={{ background: C.warnBg, color: C.warnInk, boxShadow: SHADOW.hero }}
