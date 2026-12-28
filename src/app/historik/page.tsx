@@ -483,7 +483,7 @@ function Historik() {
                   <div
                     key={i}
                     className="flex items-baseline justify-between gap-3 py-[8px]"
-                    style={i > 0 ? { boxShadow: "inset 0 1px 0 #e9e8e4" } : undefined}
+                    style={i > 0 ? { boxShadow: "inset 0 1px 0 #e4e3df" } : undefined}
                   >
                     {/* The name gives way, on one line; the span and hours hold
                         the right edge, so a long name never wraps under them. */}

@@ -7,6 +7,10 @@
  * projects that look alike on a calendar is precisely the failure this is meant
  * to prevent.
  *
+ * BRAND SHADES ONLY (owner, 2026-12-28): each is one of the design tokens in
+ * `C`, ordered so that the first few, which is all most months need, are the
+ * ones furthest apart in lightness.
+ *
  * THESE EIGHT ARE ALSO THE EIGHT `personal_event_colour_in_palette` PERMITS.
  * The Personlig calendar's swatch picker offers this list and nothing else, so
  * a colour the check constraint would reject cannot be chosen in the first
@@ -19,15 +23,21 @@
  * which is why the calendar always carries one.
  */
 export const CHIP_PALETTE = [
-  "#1b2cc1", // accent blue
-  "#0f6f7a", // teal
-  "#6c3fc5", // violet
-  "#1f7a3d", // green
-  "#8a5300", // amber
-  "#8e1d15", // red
-  "#0a5ea8", // steel blue
-  "#7a3f8f", // plum
+  "#e87a46", // C.accent, orange
+  "#24180f", // C.ink, dark ink
+  "#f5a420", // C.warnMark, amber
+  "#7c4014", // C.liveInk, umber
+  "#89867f", // C.chevron, grey
+  "#b64e10", // C.accentInk, dark orange
+  "#995b00", // C.warnInk, deep amber
+  "#fc3e15", // C.stopMark, red-orange
 ] as const;
+
+/** What a swatch is called, for somebody who cannot see it. */
+export const COLOUR_NAME: Record<string, string> = {
+  "#e87a46": "Orange", "#24180f": "Mörkbrun", "#f5a420": "Bärnsten", "#7c4014": "Umbra",
+  "#89867f": "Grå", "#b64e10": "Mörkorange", "#995b00": "Mörk bärnsten", "#fc3e15": "Rödorange",
+};
 
 export function projectColour(index: number): string {
   return CHIP_PALETTE[index % CHIP_PALETTE.length]!;

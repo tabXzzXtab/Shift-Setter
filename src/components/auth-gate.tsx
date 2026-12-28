@@ -24,7 +24,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (loading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <p className="text-sm text-neutral-500">Laddar…</p>
+        <p className="text-sm text-[#5e5a53]">Laddar…</p>
       </div>
     );
   }

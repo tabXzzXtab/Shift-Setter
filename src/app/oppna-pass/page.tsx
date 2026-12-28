@@ -236,7 +236,7 @@ function OppnaPass() {
                   type="button"
                   onClick={() => void boka(o.pass_id)}
                   disabled={busy !== null}
-                  className="press-scale mt-[14px] h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[120ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-60"
+                  className="press-scale mt-[14px] h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[120ms] hover:bg-[#e4e3df] active:scale-[.985] disabled:opacity-60"
                   style={{ letterSpacing: "-.2px", background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                 >
                   {busy === o.pass_id ? "Bokar…" : "Boka Pass"}

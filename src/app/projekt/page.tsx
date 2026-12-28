@@ -389,7 +389,7 @@ function AllaProjekt() {
                       <Link
                         key={a.href}
                         href={a.href}
-                        className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+                        className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985]"
                         style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                       >
                         {a.label}

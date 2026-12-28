@@ -151,7 +151,7 @@ function DayPainter({
           style: {
             background: on ? C.accent : C.panel2,
             color: on ? C.onAccent : C.ink,
-            boxShadow: !on && date === today ? `inset 0 0 0 2px ${C.ink}` : undefined,
+            boxShadow: !on && date === today ? `inset 0 0 0 2px ${C.accent}` : undefined,
             cursor: "pointer",
           },
           label: `${Number(date.slice(8))} ${on ? "vald" : "inte vald"}`,

@@ -133,7 +133,7 @@ export function OfferStack({
               onClick={() => onRespond(front.pass_id, true)}
               disabled={busy}
               className={`press-scale h-14 flex-[2] rounded-full text-[17px] font-bold transition-transform duration-[120ms] active:scale-[.985] disabled:opacity-60 ${
-                quiet ? "hover:bg-[#e9e8e4]" : "hover:bg-[#3a2a20]"
+                quiet ? "hover:bg-[#e4e3df]" : "hover:bg-[#3a2a20]"
               }`}
               style={{
                 letterSpacing: "-.2px",
@@ -147,7 +147,7 @@ export function OfferStack({
               type="button"
               onClick={() => onRespond(front.pass_id, false)}
               disabled={busy}
-              className="press-scale h-14 flex-1 rounded-full text-[17px] font-bold transition-transform duration-[120ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-60"
+              className="press-scale h-14 flex-1 rounded-full text-[17px] font-bold transition-transform duration-[120ms] hover:bg-[#e4e3df] active:scale-[.985] disabled:opacity-60"
               style={{ letterSpacing: "-.2px", background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
             >
               Neka

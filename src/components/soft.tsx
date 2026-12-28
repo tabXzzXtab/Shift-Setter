@@ -152,7 +152,7 @@ export function IconButton({
 }) {
   const cls =
     "press-scale flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] p-0 " +
-    "transition-transform duration-[110ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]";
+    "transition-transform duration-[110ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]";
   const style = { background: C.surface, boxShadow: SHADOW.flat };
 
   return href ? (
@@ -355,7 +355,7 @@ export function MonthCard({
       type="button"
       aria-label={label}
       onClick={() => onMonthChange(to)}
-      className="press-scale flex h-10 w-10 items-center justify-center rounded-[11px] p-0 transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+      className="press-scale flex h-10 w-10 items-center justify-center rounded-[11px] p-0 transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985]"
       style={{ background: C.panel2 }}
     >
       <svg width="8" height="14" viewBox="0 0 9 15" fill="none" aria-hidden>
@@ -596,7 +596,7 @@ export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputEle
         aria-pressed={shown}
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => setShown((s) => !s)}
-        className="mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] active:bg-[#e9e8e4]"
+        className="mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] active:bg-[#e4e3df]"
       >
         <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
           <path
@@ -758,7 +758,7 @@ export function Switch({
       <span
         aria-hidden
         className="absolute top-[2px] h-[27px] w-[27px] rounded-full transition-[left] duration-150"
-        style={{ left: checked ? 22 : 2, background: C.surface, boxShadow: "0 1px 3px rgba(0,0,0,.18)" }}
+        style={{ left: checked ? 22 : 2, background: C.surface, boxShadow: "0 1px 3px rgba(36,24,15,.22)" }}
       />
     </button>
   );
@@ -788,7 +788,7 @@ export function SoftSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>)
 }
 
 /**
- * The one control in the app that destroys something: 56px, #f1f0ed, #a0421d.
+ * The one control in the app that destroys something: 56px, stopInk.
  *
  * NEVER THE LOUDEST BUTTON ON ITS SCREEN. It carries no shadow, unlike the primary
  * above it and it is a tint rather than a fill, because the handoff puts "Ta
@@ -809,10 +809,10 @@ export function DangerButton({
   /** false for the 48px square icon variant on the Konton rows. */
   full?: boolean;
   /**
-   * The stop pair, inverted: #a0421d filled, white label.
+   * The stop pair, inverted: stopInk filled, white label.
    *
    * A DEPARTURE FROM THE HANDOFF, which draws every destructive control as
-   * #a0421d on #f1f0ed -- see its Redigera projekt screen and its Konton rows.
+   * its rust on #f1f0ed -- see its Redigera projekt screen and its Konton rows.
    * It is opt-in for that reason: the pale treatment stays the default, so the
    * delete icon on a Konton row and anything added later keep the drawn look,
    * and only the screens told to shout do.
@@ -831,7 +831,7 @@ export function DangerButton({
       disabled={disabled}
       aria-label={label}
       className={`press-scale flex items-center justify-center rounded-[12px] text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985] ${
-        solid ? "hover:bg-[#9a1603]" : "hover:bg-[#f4f3f0]"
+        solid ? "hover:opacity-90" : "hover:bg-[#f4f3f0]"
       } ${full ? "h-14 w-full !rounded-full" : "h-12 w-12"}`}
       style={{
         letterSpacing: "-.2px",
@@ -1472,13 +1472,13 @@ export function SoftSheet({
       >
         <div
           className="mx-auto mb-[14px] h-1 w-[38px] rounded-full"
-          style={{ background: "#e9e8e4" }}
+          style={{ background: "#e4e3df" }}
         />
         {children}
         <button
           type="button"
           onClick={onClose}
-          className="press-scale mt-2 h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+          className="press-scale mt-2 h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985]"
           style={{ letterSpacing: "-.2px", background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
         >
           Stäng

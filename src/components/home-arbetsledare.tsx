@@ -41,7 +41,7 @@ const MENU = [
  * Bekräftelser' "Att bekräfta"; neither existed as a list when the widget was
  * written, and three places saying the same thing is two too many.
  *
- * The red dot went with it. #d62728 is not in this design's palette at all,
+ * The red dot went with it. That red is not in this design's palette at all,
  * and a count that reads "2 dagar" carries the alarm the dot was carrying
  * without needing a second colour to say it.
  *
@@ -126,7 +126,7 @@ export function HomeArbetsledare() {
           aria-label="Meny"
           aria-expanded={open === "menu"}
           onClick={() => setOpen("menu")}
-          className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]"
+          className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]"
           style={{ background: C.surface, boxShadow: SHADOW.flat }}
         >
           <svg width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden>
@@ -141,7 +141,7 @@ export function HomeArbetsledare() {
             aria-label="Profil"
             aria-expanded={open === "profile"}
             onClick={() => setOpen("profile")}
-            className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]"
+            className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]"
             style={{ background: C.surface, boxShadow: SHADOW.flat }}
           >
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
@@ -220,7 +220,7 @@ export function HomeArbetsledare() {
             key={a.href}
             href={a.href}
             className={`press-scale flex h-14 min-w-0 flex-1 items-center justify-center gap-[8px] rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985] ${
-              a.lead ? "hover:bg-[#3a2a20]" : "hover:bg-[#e9e8e4]"
+              a.lead ? "hover:bg-[#3a2a20]" : "hover:bg-[#e4e3df]"
             }`}
             style={
               a.lead

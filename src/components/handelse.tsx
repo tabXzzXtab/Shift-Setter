@@ -10,7 +10,7 @@ import { TimeField } from "@/components/time-wheel";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { hhmm } from "@/lib/dates";
 import { type Role } from "@/lib/account";
-import { CHIP_PALETTE } from "@/lib/project-colour";
+import { CHIP_PALETTE, COLOUR_NAME } from "@/lib/project-colour";
 import { fel } from "@/lib/fel";
 import { REMINDER_CHOICES, scheduleReminder } from "@/lib/reminders";
 
@@ -367,7 +367,7 @@ export function NyHandelse({
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  aria-label={hex}
+                  aria-label={COLOUR_NAME[hex]}
                   data-colour={hex}
                   onClick={() => setColour(hex)}
                   className="press-scale flex h-11 items-center justify-center rounded-[10px] transition-transform duration-[110ms] active:scale-[.985]"
@@ -376,7 +376,7 @@ export function NyHandelse({
                     boxShadow: on ? `inset 0 0 0 3px ${C.surface}, 0 0 0 2px ${C.ink}` : undefined,
                   }}
                 >
-                  {on && <Check />}
+                  {on && <Check colour={DARK.has(hex) ? C.surface : C.onAccent} />}
                 </button>
               );
             })}
@@ -438,9 +438,12 @@ function FieldLabel({ children }: { children: ReactNode }) {
   );
 }
 
-const Check = () => (
+/** The shades the dark check cannot be seen on. */
+const DARK = new Set<string>([C.ink, C.liveInk, C.accentInk, C.warnInk]);
+
+const Check = ({ colour = C.onAccent }: { colour?: string }) => (
   <svg width="14" height="11" viewBox="0 0 14 11" fill="none" aria-hidden>
-    <path d="M1.5 5.6 5 9.2 12.5 1.6" stroke={C.onAccent} strokeWidth="2.4"
+    <path d="M1.5 5.6 5 9.2 12.5 1.6" stroke={colour} strokeWidth="2.4"
       strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );

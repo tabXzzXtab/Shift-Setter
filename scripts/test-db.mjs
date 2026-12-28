@@ -1567,6 +1567,17 @@ const CONTROLS = [
    perturbIn("app.tg_notify_day_approved()",
              "where t.project_id  = new.project_id", "where false and t.project_id  = new.project_id"),
    "DAYNOTICE.workers_told"],
+  // ---- ärende colours are the brand's (20261228220000) ----------------------
+  ["arende -- a colour outside the palette",
+   "alter table public.personal_event drop constraint personal_event_colour_in_palette",
+   "PERSONAL.colour_is_from_the_palette"],
+
+  ["arende -- an old app's shade is turned into the brand's",
+   "alter table public.personal_event drop constraint personal_event_colour_in_palette; " +
+   "alter table public.personal_event disable trigger brand_shade; " +
+   "alter table public.personal_event add constraint personal_event_colour_in_palette check (colour <> '#123456')",
+   "PERSONAL.an_old_shade_becomes_its_new_one"],
+
   // ---- Radera mitt konto (20261228200000) ----------------------------------
   ["radera -- nothing runs on a timer",
    "create extension pg_cron",

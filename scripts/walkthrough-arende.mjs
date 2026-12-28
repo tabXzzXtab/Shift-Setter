@@ -215,8 +215,8 @@ const DAY = (() => {
 
 const TITLE = `Platsbesök ${RUN}`;
 const COLOUR = "#6c3fc5";          // violet, the third of the eight
-const PALETTE = ["#1b2cc1", "#0f6f7a", "#6c3fc5", "#1f7a3d",
-                 "#8a5300", "#8e1d15", "#0a5ea8", "#7a3f8f"];
+const PALETTE = ["#e87a46", "#24180f", "#f5a420", "#7c4014",
+                 "#89867f", "#b64e10", "#995b00", "#fc3e15"];
 
 console.log(`\nÄrende: "${TITLE}" on ${DAY}\n`);
 

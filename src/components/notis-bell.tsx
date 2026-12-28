@@ -38,7 +38,7 @@ export function NotisBell() {
       href="/notiser"
       aria-label={label}
       data-notis-bell={unread}
-      className="press-scale relative flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]"
+      className="press-scale relative flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]"
       style={{ background: C.surface, boxShadow: SHADOW.flat }}
     >
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>

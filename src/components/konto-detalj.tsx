@@ -345,7 +345,7 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
               type="button"
               onClick={() => filePicker.current?.click()}
               disabled={busy}
-              className="press-scale flex h-12 flex-1 items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
+              className="press-scale flex h-12 flex-1 items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985] disabled:opacity-40"
               style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
             >
               {row.avatar_path ? "Byt bild" : "Lägg till bild"}
@@ -355,7 +355,7 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
                 type="button"
                 onClick={() => void clearFace()}
                 disabled={busy}
-                className="press-scale flex h-12 items-center justify-center rounded-full px-4 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
+                className="press-scale flex h-12 items-center justify-center rounded-full px-4 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985] disabled:opacity-40"
                 style={{ background: C.stopBg, color: C.stopInk }}
               >
                 Ta bort bild

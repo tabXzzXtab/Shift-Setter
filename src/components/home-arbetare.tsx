@@ -332,7 +332,7 @@ export function HomeArbetare() {
           aria-label={unseenOpen ? "Meny, nya öppna pass" : "Meny"}
           aria-expanded={open === "menu"}
           onClick={() => setOpen("menu")}
-          className="press-scale relative flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]"
+          className="press-scale relative flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]"
           style={{ background: SURFACE, boxShadow: SHADOW_FLAT }}
         >
           <svg width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden>
@@ -353,7 +353,7 @@ export function HomeArbetare() {
             aria-label="Profil"
             aria-expanded={open === "profile"}
             onClick={() => setOpen("profile")}
-            className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]"
+            className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]"
             style={{ background: SURFACE, boxShadow: SHADOW_FLAT }}
           >
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
@@ -407,7 +407,7 @@ export function HomeArbetare() {
               {shift.cancelled_at && (
                 <div
                   className="mb-[14px] rounded-[10px] px-[14px] py-3 text-[14px] font-semibold"
-                  style={{ background: "#fff3ef", color: "#c11c04" }}
+                  style={{ background: "#f1f0ed", color: "#c11c04" }}
                   role="status"
                 >
                   Ditt skift avbröts av administratören

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { geocode, type Point } from "@/lib/geo";
+import { C } from "./soft";
 
 /**
  * A pin on the project's address, drawn with Leaflet over OpenStreetMap.
@@ -28,7 +29,7 @@ import { geocode, type Point } from "@/lib/geo";
  * Leaflet's default icon resolves its own image URLs relative to the CSS,
  * which a bundler rewrites and a basePath moves again -- the classic result is
  * a map with an invisible pin. A divIcon carrying inline SVG has no URL to get
- * wrong, and it keeps the pin in the same black and white as everything else.
+ * wrong, and it keeps the pin in the brand orange.
  */
 const PIN = L.divIcon({
   className: "",
@@ -36,8 +37,8 @@ const PIN = L.divIcon({
   iconAnchor: [14, 28],
   html: `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
            <path d="M12 23s7-6.3 7-12a7 7 0 1 0-14 0c0 5.7 7 12 7 12z"
-                 fill="#000" stroke="#fff" stroke-width="1.5"/>
-           <circle cx="12" cy="10" r="2.6" fill="#fff"/>
+                 fill="${C.accent}" stroke="${C.surface}" stroke-width="1.5"/>
+           <circle cx="12" cy="10" r="2.6" fill="${C.surface}"/>
          </svg>`,
 });
 
@@ -84,7 +85,7 @@ export function ProjectMap({ address }: { address: string }) {
   // both cases, and it is the address that gets someone to the site.
   if (point === undefined) {
     return (
-      <div className="h-40 w-full animate-pulse border-b-2 border-black bg-neutral-200" />
+      <div className="h-40 w-full animate-pulse border-b border-[#e4e3df] bg-[#f1f0ed]" />
     );
   }
   if (point === null) return null;
@@ -97,7 +98,7 @@ export function ProjectMap({ address }: { address: string }) {
     <div
       ref={box}
       aria-hidden
-      className="isolate h-40 w-full border-b-2 border-black [&_.leaflet-control-attribution]:text-[9px]"
+      className="isolate h-40 w-full border-b border-[#e4e3df] [&_.leaflet-control-attribution]:text-[9px]"
     />
   );
 }

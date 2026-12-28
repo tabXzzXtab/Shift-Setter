@@ -4259,6 +4259,10 @@ select pg_temp.rejects($$
           app.stockholm_today(), true, '#123456')
 $$, 'PERSONAL.colour_is_from_the_palette');
 reset role;
+-- An app installed before the brand shades still offers the old eight.
+select pg_temp.ok(
+  (select colour = '#e87a46' from public.personal_event where id = 'eeeeeeee-0000-0000-0000-0000000000e1'),
+  'PERSONAL.an_old_shade_becomes_its_new_one', 'the old blue is saved as the brand orange');
 
 -- A reminder is one of the five the form offers: none, at the time, 15
 -- minutes, an hour, a day. The owner sets one on their own ärende; a value the

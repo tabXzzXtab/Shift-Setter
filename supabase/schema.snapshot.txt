@@ -435,7 +435,7 @@ constr pass_offer UNIQUE (pass_id, worker_id)
 constr personal_event CHECK (((all_day AND (start_time IS NULL) AND (end_time IS NULL)) OR ((NOT all_day) AND (start_time IS NOT NULL) AND (end_time IS NOT NULL) AND (end_time > start_time))))
 constr personal_event CHECK (((reminder_minutes IS NULL) OR (reminder_minutes = ANY (ARRAY[0, 15, 60, 1440]))))
 constr personal_event CHECK ((btrim(title) <> ''::text))
-constr personal_event CHECK ((colour = ANY (ARRAY['#1b2cc1'::text, '#0f6f7a'::text, '#6c3fc5'::text, '#1f7a3d'::text, '#8a5300'::text, '#8e1d15'::text, '#0a5ea8'::text, '#7a3f8f'::text])))
+constr personal_event CHECK ((colour = ANY (ARRAY['#e87a46'::text, '#24180f'::text, '#f5a420'::text, '#7c4014'::text, '#89867f'::text, '#b64e10'::text, '#995b00'::text, '#fc3e15'::text])))
 constr personal_event FOREIGN KEY (owner_id) REFERENCES account(id) ON DELETE CASCADE
 constr personal_event FOREIGN KEY (owner_id, tenant_id) REFERENCES account(id, tenant_id) DEFERRABLE
 constr personal_event FOREIGN KEY (tenant_id) REFERENCES tenant(id)
@@ -725,6 +725,7 @@ trig   arbetsdagbok_guard on arbetsdagbok -> tg_arbetsdagbok_guard enabled=O
 trig   assignment_write_guard on tilldelning -> tg_assignment_write_guard enabled=O
 trig   block_guard on tilldelning -> tg_block_guard enabled=O
 trig   bolag_settings_touch on bolag_settings -> tg_bolag_settings_touch enabled=O
+trig   brand_shade on personal_event -> tg_brand_shade enabled=O
 trig   clock_evidence on tilldelning -> tg_clock_evidence enabled=O
 trig   confirmation_guard on project_day -> tg_confirmation_guard enabled=O
 trig   enforce_bucket_name_length_trigger on storage.buckets -> enforce_bucket_name_length enabled=O
@@ -767,6 +768,7 @@ trig   wake_lifecycle_on_policy_write on storage.buckets -> wake_lifecycle_state
 trig   wake_lifecycle_on_versioning_enable on storage.buckets -> wake_lifecycle_state enabled=O
 trig   worker_self_edit_guard on worker -> tg_worker_self_edit_guard enabled=O
 func   app.being_erased(p_target uuid) md5=fb1e0631d3998e6f7f9bc9bff980f2dc
+func   app.brand_shade(p_colour text) md5=caedaf6b2d42132f9911f344b4eead09
 func   app.confirms_project(p_project uuid, p_work_date date) md5=46099961ff1935ecc58e80568426eb8b
 func   app.created_project(p_project uuid) md5=598f8bf9d52e3dfe8578a72ef447e971
 func   app.current_role() md5=9aac5306319ae740d224ff2203a64880
@@ -809,6 +811,7 @@ func   app.tg_arbetsdagbok_guard() md5=7f057dbe06f84893c079302373dc7324
 func   app.tg_assignment_write_guard() md5=c28b18f35a4dcacdcc94cafc1eb24a80
 func   app.tg_block_guard() md5=b26fbbab450281b7deb537ec3212c1bd
 func   app.tg_bolag_settings_touch() md5=2cd0a5f82ac61406b149da8b7d574ddc
+func   app.tg_brand_shade() md5=74ae175a53a01bff19338b692fb1e5e3
 func   app.tg_clock_evidence() md5=6c33ff53dff91ccee095fa5abb4ec25d
 func   app.tg_confirmation_guard() md5=b7b70bc26a8536dc1db26a5d0ad5f1ce
 func   app.tg_handpick_is_an_arbetare() md5=ae1fa4cafeecff7403d574bc1acb9ec7
@@ -1358,6 +1361,7 @@ view   public.removed_account security_invoker=false md5=0e57b382a61c4fe844ea8e0
 view   public.worker_name security_invoker=false md5=9d64acffa60046bb05019c982cc15808
 view   public.worker_roster security_invoker=false md5=a717a3cc83c903a02cdee02ae2d8b075
 funcdef app.being_erased(p_target uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=50dbfd08576c0a8939a5bea017e5e00a
+funcdef app.brand_shade(p_colour text) security=invoker volatile=immutable config=search_path="" returns=text md5=2b5bc12e4159c2e8296b8ff11a6635dd
 funcdef app.confirms_project(p_project uuid, p_work_date date) security=definer volatile=stable config=search_path="" returns=boolean md5=41b2ca01ad67b6bf00c772b49f0c479b
 funcdef app.created_project(p_project uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=d97361c93a4212da75f547850615f611
 funcdef app.current_role() security=definer volatile=stable config=search_path="" returns=app_role md5=492215fe7393e33c1e4cb1fa4bf1468b
@@ -1400,6 +1404,7 @@ funcdef app.tg_arbetsdagbok_guard() security=definer volatile=volatile config=se
 funcdef app.tg_assignment_write_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=d5fab4b19d80870b6d8dbe7b0816476f
 funcdef app.tg_block_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=0e76010ffcdaf3fc0d74b36f0eff898f
 funcdef app.tg_bolag_settings_touch() security=definer volatile=volatile config=search_path="" returns=trigger md5=3574bcdb742fad611f0a637882109a4d
+funcdef app.tg_brand_shade() security=definer volatile=volatile config=search_path="" returns=trigger md5=9ba87f0bdf6527febcd13db3999f5c24
 funcdef app.tg_clock_evidence() security=definer volatile=volatile config=search_path="" returns=trigger md5=a4bc533747c9dc657cd477e6210e47af
 funcdef app.tg_confirmation_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=04da9cd37390867027165cbeb7af074e
 funcdef app.tg_handpick_is_an_arbetare() security=definer volatile=volatile config=search_path="" returns=trigger md5=d92a232820c68d5c4030507e0893ac1c
@@ -1675,6 +1680,7 @@ funcdef public.ts_dist(timestamp without time zone, timestamp without time zone)
 funcdef public.tstz_dist(timestamp with time zone, timestamp with time zone) security=invoker volatile=immutable config=- returns=interval md5=5c617ffed7741ec780071a5bf792097f
 funcdef public.uncancel_shift(p_tilldelning uuid) security=definer volatile=volatile config=search_path="" returns=void md5=cc95103a3cfe8d75a55f9397a504f815
 grantfn app.being_erased(p_target uuid) EXECUTE=(none)
+grantfn app.brand_shade(p_colour text) EXECUTE=PUBLIC
 grantfn app.confirms_project(p_project uuid, p_work_date date) EXECUTE=PUBLIC,authenticated
 grantfn app.created_project(p_project uuid) EXECUTE=PUBLIC,authenticated
 grantfn app.current_role() EXECUTE=authenticated
@@ -1717,6 +1723,7 @@ grantfn app.tg_arbetsdagbok_guard() EXECUTE=authenticated
 grantfn app.tg_assignment_write_guard() EXECUTE=authenticated
 grantfn app.tg_block_guard() EXECUTE=authenticated
 grantfn app.tg_bolag_settings_touch() EXECUTE=authenticated
+grantfn app.tg_brand_shade() EXECUTE=PUBLIC
 grantfn app.tg_clock_evidence() EXECUTE=authenticated
 grantfn app.tg_confirmation_guard() EXECUTE=authenticated
 grantfn app.tg_handpick_is_an_arbetare() EXECUTE=PUBLIC,authenticated

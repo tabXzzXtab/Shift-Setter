@@ -82,7 +82,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="sv" className={inter.variable}>
-      <body className="text-black antialiased">
+      <body className="text-[#24180f] antialiased">
         <AuthProvider>
           <NativeShell />
           <StatusFade />

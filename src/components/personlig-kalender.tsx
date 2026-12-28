@@ -175,7 +175,7 @@ export function PersonligKalender({
                   // urgent of the two things a ring can mean here.
                   boxShadow: chosen
                     ? `inset 0 0 0 2px ${C.accent}`
-                    : isToday ? `inset 0 0 0 2px ${C.ink}` : undefined,
+                    : isToday ? `inset 0 0 0 2px ${C.accent}` : undefined,
                 }}
               >
                 <span

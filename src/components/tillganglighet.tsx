@@ -274,7 +274,7 @@ export function Tillganglighet() {
               className="h-[22px] w-[22px] shrink-0 rounded-[7px]"
               // A ring, because off the white card the unmarked fill sits one
               // step from the ground and would otherwise all but vanish.
-              style={{ background: C.panel2, boxShadow: "inset 0 0 0 1.5px #e9e8e4" }}
+              style={{ background: C.panel2, boxShadow: "inset 0 0 0 1.5px #e4e3df" }}
             />
             <span className="text-[15px] font-semibold" style={{ color: C.text2 }}>
               Inte sagt

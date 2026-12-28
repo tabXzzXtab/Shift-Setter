@@ -201,8 +201,8 @@ function Skiftkalender() {
                   }
                   className="flex h-16 flex-col overflow-hidden rounded-[8px] text-left"
                   style={{
-                    background: isToday ? C.surface : "#faf9f7",
-                    boxShadow: isToday ? `inset 0 0 0 2px ${C.ink}` : undefined,
+                    background: isToday ? C.surface : "#f7f6f3",
+                    boxShadow: isToday ? `inset 0 0 0 2px ${C.accent}` : undefined,
                   }}
                 >
                   {/*

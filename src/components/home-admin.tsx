@@ -141,7 +141,7 @@ export function HomeAdmin() {
             aria-label="Meny"
             aria-expanded={open === "menu"}
             onClick={() => setOpen("menu")}
-            className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]"
+            className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]"
             style={{ background: C.surface, boxShadow: SHADOW.flat }}
           >
             <svg width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden>
@@ -156,7 +156,7 @@ export function HomeAdmin() {
               aria-label="Profil"
               aria-expanded={open === "profile"}
               onClick={() => setOpen("profile")}
-              className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e9e8e4]"
+              className="press-scale flex h-11 w-11 items-center justify-center rounded-[11px] p-0 transition-transform duration-[120ms] hover:bg-[#f4f3f0] active:scale-[.985] active:bg-[#e4e3df]"
               style={{ background: C.surface, boxShadow: SHADOW.flat }}
             >
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
@@ -291,7 +291,7 @@ export function HomeAdmin() {
                           <Link
                             key={a.href}
                             href={a.href}
-                            className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+                            className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985]"
                             style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                           >
                             {a.label}

@@ -104,7 +104,7 @@ function Notiser() {
                   data-notis={n.kind}
                   data-unread={fresh ? "1" : "0"}
                   onClick={() => open(n)}
-                  className="press-scale block w-full rounded-[16px] px-[18px] py-[14px] text-left transition-transform duration-[110ms] hover:bg-[#fbfaf8] active:scale-[.985]"
+                  className="press-scale block w-full rounded-[16px] px-[18px] py-[14px] text-left transition-transform duration-[110ms] hover:bg-[#f7f6f3] active:scale-[.985]"
                   style={{ background: C.surface }}
                 >
                   <span className="flex items-center gap-[7px] text-[13px] font-medium" style={{ color: C.text2 }}>

@@ -189,7 +189,7 @@ function AllaPass({ askedProject }: { askedProject: string | null }) {
       type="button"
       aria-label={label}
       onClick={() => setFrom((f) => shiftMonth(f, dir))}
-      className="press-scale flex h-10 w-10 items-center justify-center rounded-[9px] p-0 transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+      className="press-scale flex h-10 w-10 items-center justify-center rounded-[9px] p-0 transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985]"
       style={{ background: C.panel2 }}
     >
       <svg width="8" height="14" viewBox="0 0 9 15" fill="none" aria-hidden>
@@ -340,7 +340,7 @@ function AllaPass({ askedProject }: { askedProject: string | null }) {
                       type="button"
                       onClick={() => { tapLight(); ask(p); }}
                       disabled={busy}
-                      className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
+                      className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985] disabled:opacity-40"
                       style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                     >
                       Stäng Pass

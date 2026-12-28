@@ -411,7 +411,7 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
         <button
           type="button"
           onClick={() => setStep("days")}
-          className="press-scale flex h-[60px] w-full items-center justify-between rounded-[12px] px-4 text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+          className="press-scale flex h-[60px] w-full items-center justify-between rounded-[12px] px-4 text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#e4e3df] active:scale-[.985]"
           style={{ letterSpacing: "-.2px", background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
         >
           <span>{days.length === 1 ? "1 dag vald" : `${days.length} dagar valda`}</span>

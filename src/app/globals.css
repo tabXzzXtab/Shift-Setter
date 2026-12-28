@@ -47,7 +47,7 @@ html, body { background: var(--page-ground); }
 html:has([aria-modal="true"], [data-tour-ui]) { overscroll-behavior: none; }
 /* pageTop() in screen-edge.ts reads this back as px. */
 html { scroll-padding-top: var(--page-top); }
-@media print { html, body { background: #fff; } }
+@media print { html, body { background: #ffffff; } }
 
 /* The page behind an open sheet, dialog or tour screen stays where it is. */
 @media (pointer: coarse) {
