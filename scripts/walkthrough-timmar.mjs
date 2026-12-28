@@ -96,7 +96,7 @@ try {
   await admin.shot("2-person");
 
   const csv = await save(admin, "Spara CSV");
-  const lines = csv.bytes.toString("utf8").trim().split("\r\n");
+  const lines = csv.bytes.toString("utf8").trimEnd().split("\r\n");
   ok(csv.name.startsWith(`timmar-${month.m}-`) && csv.name.endsWith(".csv") && lines[0].charCodeAt(0) === 0xfeff
     && lines.length === top.n + 2 && lines.at(-1).includes(`"${comma(top.h)}"`), `the CSV holds ${top.n} rows and the same sum`);
   const pdf = await save(admin, "Spara PDF");
