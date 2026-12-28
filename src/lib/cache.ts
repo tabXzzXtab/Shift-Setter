@@ -15,18 +15,41 @@ const LIMIT = 120;
 export const peek = <T>(key: string): T | undefined => store.get(key) as T | undefined;
 
 /** Counts the clearings, so an answer asked for before one is not kept after it. */
-let era = 0;
+let cleared = 0;
+export const era = () => cleared;
+
+export const has = (key: string) => store.has(key);
+
+export function keep(key: string, value: unknown) {
+  store.delete(key);
+  store.set(key, value);
+  if (store.size > LIMIT) store.delete(store.keys().next().value!);
+}
 
 /** Ask, keep the answer, and hand it on. */
 export async function remember<T>(key: string, ask: () => Promise<T>): Promise<T> {
-  const asked = era;
+  const asked = cleared;
   const value = await ask();
-  if (asked === era) {
-    store.delete(key);
-    store.set(key, value);
-    if (store.size > LIMIT) store.delete(store.keys().next().value!);
-  }
+  if (asked === cleared) keep(key, value);
   return value;
 }
 
-export const clearCache = () => { era++; store.clear(); };
+/**
+ * A question asked before the screen that needs it is up, and the answer
+ * collected by that screen, once. Asked again after that, or if it was begun
+ * too long ago to be news.
+ */
+const begun = new Map<string, { at: number; answer: Promise<unknown> }>();
+export function begin<T>(key: string, ask: () => Promise<T>) {
+  if (begun.has(key)) return;
+  const answer = ask();
+  answer.catch(() => {});
+  begun.set(key, { at: Date.now(), answer });
+}
+export function collect<T>(key: string, ask: () => Promise<T>): Promise<T> {
+  const early = begun.get(key);
+  begun.delete(key);
+  return early && Date.now() - early.at < 10_000 ? (early.answer as Promise<T>) : ask();
+}
+
+export const clearCache = () => { cleared++; store.clear(); begun.clear(); };

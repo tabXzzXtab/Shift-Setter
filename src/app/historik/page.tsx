@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, ChevronRight, EmptyState, Segmented, SoftNotice, SoftScreen, Tag,
+  C, Card, ChevronRight, EmptyState, Segmented, SoftNotice, SoftScreen, Tag, Skeleton,
 } from "@/components/soft";
+import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { hhmm, longDayHeading, svDate } from "@/lib/dates";
 import { pendingSummaries, type PendingSummary } from "@/lib/pending-days";
@@ -92,7 +93,7 @@ function Bekraftelser() {
   if (loading) {
     return (
       <SoftScreen title="Bekräftelser" back="/">
-        <div className="px-4 pt-2 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</div>
+        <Skeleton above={[44]} rows={4} height={104} />
       </SoftScreen>
     );
   }
@@ -150,7 +151,7 @@ function Bekraftelser() {
  * nobody worked.
  */
 function AttGranska() {
-  const [days, setDays] = useState<ReviewSummary[] | undefined>(undefined);
+  const [days, setDays] = useKept<ReviewSummary[] | undefined>("att-granska", undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -162,17 +163,15 @@ function AttGranska() {
       } catch (e) {
         if (!active) return;
         setError(fel(e, "Kunde inte läsa dagarna som väntar på godkännande. Ladda om sidan."));
-        setDays([]);
+        setDays((d) => d ?? NOTHING);
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [setDays]);
 
   if (days === undefined) {
     return (
-      <div className="px-4 pt-[26px] text-[15px] font-medium" style={{ color: C.text2 }}>
-        Laddar…
-      </div>
+      <Skeleton rows={4} height={104} />
     );
   }
 
@@ -241,7 +240,7 @@ function AttGranska() {
  * would be a worse lie than no list.
  */
 function AttBekrafta() {
-  const [waiting, setWaiting] = useState<PendingSummary[] | undefined>(undefined);
+  const [waiting, setWaiting] = useKept<PendingSummary[] | undefined>("att-bekrafta", undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -253,17 +252,15 @@ function AttBekrafta() {
       } catch (e) {
         if (!active) return;
         setError(fel(e, "Kunde inte läsa dagarna som väntar på dig. Ladda om sidan."));
-        setWaiting([]);
+        setWaiting((w) => w ?? NOTHING);
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [setWaiting]);
 
   if (waiting === undefined) {
     return (
-      <div className="px-4 pt-[26px] text-[15px] font-medium" style={{ color: C.text2 }}>
-        Laddar…
-      </div>
+      <Skeleton rows={4} height={104} />
     );
   }
 
@@ -329,7 +326,7 @@ function AttBekrafta() {
  * title says so rather than letting the day appear to have been lost.
  */
 function Historik() {
-  const [days, setDays] = useState<Day[] | undefined>(undefined);
+  const [days, setDays] = useKept<Day[] | undefined>("historik", undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -347,7 +344,7 @@ function Historik() {
       if (!active) return;
       if (hErr) {
         setError(fel(hErr, "Kunde inte läsa historiken. Ladda om sidan, eller kontakta administratören."));
-        setDays([]);
+        setDays((d) => d ?? NOTHING);
         return;
       }
       if (!history || history.length === 0) { setDays([]); return; }
@@ -423,13 +420,11 @@ function Historik() {
     })();
 
     return () => { active = false; };
-  }, []);
+  }, [setDays]);
 
   if (days === undefined) {
     return (
-      <div className="px-4 pt-[26px] text-[15px] font-medium" style={{ color: C.text2 }}>
-        Laddar…
-      </div>
+      <Skeleton rows={4} height={104} />
     );
   }
 

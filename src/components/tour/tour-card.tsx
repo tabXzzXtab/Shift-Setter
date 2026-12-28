@@ -234,8 +234,8 @@ function Frame({
               style={{ background: C.panel }}
             >
               <span
-                className="tour-progress block h-full rounded-full"
-                style={{ width: `${progress}%`, background: C.accent }}
+                className="tour-progress block h-full origin-left rounded-full"
+                style={{ transform: `scaleX(${progress / 100})`, background: C.accent }}
               />
             </div>
           )}
@@ -271,7 +271,7 @@ function Foot({ button, onNext, onSkip }: { button: string; onNext?: () => void;
           <button
             type="button"
             onClick={onNext}
-            className="h-14 w-full rounded-full text-[17px] font-bold transition-[transform,box-shadow] duration-100 active:translate-y-[5px] active:shadow-none"
+            className="h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-100 active:translate-y-[5px] active:shadow-none"
             style={{ background: C.accent, color: C.onAccent, boxShadow: "0 5px 0 0 #B64E10" }}
           >
             {button}

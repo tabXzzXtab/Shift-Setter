@@ -11,6 +11,7 @@ import {
   DEFAULT_PRESETS, DEFAULT_WORKER_OPTIONS, loadCompanySettings, MAX_WORKERS,
   saveBreakPresets, saveWorkerSettings, type Presets, type WorkerOptions,
 } from "@/lib/presets";
+import { tapLight } from "@/lib/haptics";
 import { useTourReplay } from "@/components/tour/tour-provider";
 
 /**
@@ -114,12 +115,15 @@ function Installningar() {
   }
 
   async function chooseDefault(n: number) {
+    // Shown at once, and put back if the database says no.
+    const before = defaultWorkers;
+    tapLight();
+    setDefaultWorkers(n);
+    setOptionError(null);
     setBusy(true);
     const err = await saveWorkerSettings(workerOptions, n);
     setBusy(false);
-    if (err) { setOptionError(err); return; }
-    setOptionError(null);
-    setDefaultWorkers(n);
+    if (err) { setDefaultWorkers(before); setOptionError(err); return; }
     setSaved(`Standard antal arbetare: ${n} st.`);
   }
 

@@ -9,6 +9,7 @@ import {
 } from "./soft";
 import { pendingDays } from "@/lib/pending-days";
 import { fel } from "@/lib/fel";
+import { useKept } from "@/lib/use-kept";
 import { NotisBell } from "./notis-bell";
 
 const MENU = [
@@ -55,7 +56,7 @@ const MENU = [
  * the project rows, and neither is a leader's daily work.
  */
 export function HomeArbetsledare() {
-  const [waiting, setWaiting] = useState<number | null>(null);
+  const [waiting, setWaiting] = useKept<number | null>("hem-att-bekrafta", null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<"menu" | "profile" | null>(null);
 
@@ -71,13 +72,13 @@ export function HomeArbetsledare() {
       } catch (e) {
         if (live) {
           setError(fel(e, "Kunde inte läsa dagarna som väntar på dig. Ladda om sidan."));
-          setWaiting(0);
+          setWaiting((w) => w ?? 0);
         }
       }
     })();
 
     return () => { live = false; };
-  }, []);
+  }, [setWaiting]);
 
   // Swedish counts one day in the singular, and a screen whose whole subject is
   // a number should not get its own number's grammar wrong.
@@ -192,7 +193,7 @@ export function HomeArbetsledare() {
           {/* 66px, the one primary action on the screen. */}
           <Link
             href="/bekrafta"
-            className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
+            className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985]"
             style={{ letterSpacing: "-.5px", background: C.accent, color: C.onAccent, boxShadow: SHADOW.action }}
           >
             Bekräfta pass

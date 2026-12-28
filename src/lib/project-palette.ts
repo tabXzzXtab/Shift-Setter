@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { getSupabase } from "@/lib/supabase/client";
+import { useKept } from "@/lib/use-kept";
 import { colourIndex, projectColour } from "@/lib/project-colour";
 
 /**
@@ -29,7 +30,7 @@ import { colourIndex, projectColour } from "@/lib/project-colour";
  * correcting it a moment later.
  */
 export function useMonthColour(month: string): (projectId: string) => string | null {
-  const [ids, setIds] = useState<string[] | null>(null);
+  const [ids, setIds] = useKept<string[] | null>(`farger-${month}`, null);
 
   useEffect(() => {
     let active = true;
@@ -60,7 +61,7 @@ export function useMonthColour(month: string): (projectId: string) => string | n
       setIds([...new Set((data ?? []).map((p) => p.project_id))]);
     })();
     return () => { active = false; };
-  }, [month]);
+  }, [month, setIds]);
 
   return (projectId: string) =>
     ids && ids.includes(projectId) ? projectColour(colourIndex(ids, projectId)) : null;

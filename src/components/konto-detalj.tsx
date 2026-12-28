@@ -244,8 +244,10 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   async function setRole(role: Role) {
     if (!row) return;
     setBusy(true); setError(null); setNote(null); setRoleError(null);
+    setRow({ ...row, role });   // at once; put back if refused
     const { error } = await getSupabase().from("account").update({ role }).eq("id", row.id);
     if (error) {
+      setRow(row);
       // invariant 11, said for this act. fel()'s sentence is written to cover
       // pausing and removing as well; here the reader just tried a demotion.
       setRoleError(/last active admin/i.test(error.message ?? "")
@@ -260,8 +262,10 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   async function setActive(active: boolean) {
     if (!row) return;
     setBusy(true); setError(null); setNote(null);
+    setRow({ ...row, active });
     const { error } = await getSupabase().from("account").update({ active }).eq("id", row.id);
     if (error) {
+      setRow(row);
       setError(fel(error, "Kontot kunde inte pausas eller aktiveras. Kontakta administratören."));
     } else {
       setNote(active

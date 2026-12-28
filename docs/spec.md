@@ -1140,6 +1140,16 @@ and a byte order mark, which is what a Swedish Excel opens as columns.
 - **Edge to edge** (owner, 2026-12-28). There is no status bar strip: `viewport-fit=cover`, the status bar overlays the WebView and there is no `contentInset`, so the clock floats on the page. Every screen pads itself by `--sat` and `--sab` (`globals.css`), the phone's safe areas, never by `env()` directly. What scrolls up fades out under the clock (`.status-fade`; no height where there is no safe area), and a sticky bar's fade starts at the top edge. `html`, `body` and the WebView share one colour, `#f7f6f3`. The page bounces at both ends like a native one (`MainViewController` in `SceneDelegate.swift` turns it back on, and the colour it uncovers follows the page, orange on the greeting); not under a dialog or sheet, and not during the tour (`overscroll-behavior` in `globals.css`). Once a page has scrolled, the strip behind the clock is solid ground colour. The clock is dark, on the orange greeting too, and light only on the operator's banner (`src/lib/screen-edge.ts`). Overlays are `fixed; inset: 0`: the backdrop covers the whole phone, the sheet pads its foot. A tour step fits one screen, drawing and sentence scaled to it, and opens at its top. In the shell nothing can be selected and no long press opens a callout, except fields and `[data-selectable]` (a login to hand over, an error code, the Arbetsdagbok). `npm run check:safe-area` measures all of it in WebKit except what only a phone has.
 - **Splash**: it is the clock on its tile colour (`#fffcfa`) and is hidden as soon as the first screen mounts.
 
+## 6g. Speed
+
+- **A screen opens on what it showed last time** (`useKept`, `src/lib/cache.ts`) and always reads again; what the database answers replaces it. Memory only, never written to the phone, and emptied when the person or the company changes. A read that failed is never kept.
+- **The first time, a list shows grey rows in its own shape** (`Skeleton`), not a word, so nothing jumps when the rows arrive.
+- **A tap answers at once.** Boka, accept and decline, availability, the settings, a person's role and paused state, and Notiser change on the screen before the database has answered. If it refuses, the screen goes back to what it was and says why. A shift is called yours only after the database has said yes.
+- **The pages one tap from the start page are fetched ahead**, one at a time, once the start page has been still for 2.5 seconds. The PDF code loads with the Arbetsdagbok's preview, not with the page.
+- **Only `transform` and `opacity` are animated.**
+- **120 Hz.** `CADisableMinimumFrameDurationOnPhone` is set in `Info.plist`. Whether WKWebView then draws above 60 frames a second is up to iOS and has to be seen on a ProMotion phone; nothing here depends on it.
+- `npm run perf` measures cold start, moving between pages and late frames on a slowed processor, one build or two side by side.
+
 ## 7. Landing pages and navigation
 
 Each role lands on what it does most, and nothing important is more than one press away.

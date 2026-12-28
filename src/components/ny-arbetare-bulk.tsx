@@ -428,7 +428,7 @@ export function NyArbetareBulkForm({
           type="button"
           onClick={() => void submit()}
           disabled={!canSubmit}
-          className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
+          className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
           style={{
             letterSpacing: "-.4px",
             background: canSubmit ? C.accent : C.hairline,

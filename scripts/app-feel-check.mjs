@@ -11,6 +11,10 @@
  *            up-or-down start only scrolls
  *   swipe    the day page: left is tomorrow, right is yesterday, the week
  *            strip follows, the page stays where it was scrolled to
+ *   atonce   a tap shows its result before the database has answered, and a
+ *            refusal puts it back with a message; a screen opened again shows
+ *            what it showed last, and nothing of it survives a sign-out
+ *   deleted  shifts on a deleted project are on no calendar and no day
  *   back     Spara ändringar returns to the page before, with the toast on it,
  *            and to the project's own page when there is none
  *   foretag  side padding, and a wide and a tall logo shown whole
@@ -255,7 +259,18 @@ const T = {
       await on(plus(thu, 1), "a swipe left is the next day, page where it was", y);
       await finger(190, 6, { hold: true });
       await on(thu, "a swipe right is the day before", y);
-      await finger(-45, 0, { steps: 3, wait: 4 });
+      // Timed by the page's own events: a flick is 0.3 px per ms, so 45 px in
+      // 150. A busy computer can stretch the gesture past that, and then
+      // staying put is the right answer and it is made again. One under 140 ms
+      // has to change the day.
+      await page.evaluate(() => { for (const t of ["touchstart", "touchend"]) addEventListener(t, (e) => { (window.__t ??= {})[t] = e.timeStamp; }, { capture: true, passive: true }); });
+      let took = Infinity;
+      for (let i = 0; i < 8 && took >= 140; i++) {
+        await finger(-45, 0, { steps: 3, wait: 4 });
+        took = await page.evaluate(() => window.__t.touchend - window.__t.touchstart);
+        if (process.env.VERBOSE || took >= 140) console.log(`      (${w} flick took ${Math.round(took)} ms, day ${(await now()).days})`);
+        if (took >= 140 && (await now()).days !== thu) break;
+      }
       await on(plus(thu, 1), "a short flick is enough", y);
       await finger(-40, 0, { hold: true });
       await on(plus(thu, 1), "a short slow one goes back", y);
@@ -277,6 +292,89 @@ const T = {
       await on(plus(thu, 2), "four quick ones are four days");
       await page.context().close();
     }));
+  },
+
+  /** Shown at once, put back on a no. The writes are answered here: nothing reaches the database. */
+  async atonce() {
+    const page = await phone(webkit);
+    await login(page, WORKERS[3]);
+    const no = (r) => new Promise((go) => setTimeout(go, 700)).then(() => r.fulfill({ status: 500, json: { message: "nej" } }));
+
+    let refuse = false;
+    await page.route("**/rest/v1/forval*", (r) => r.request().method() === "GET" ? r.fulfill({ json: [] }) : refuse ? no(r) : r.fulfill({ status: 201, json: [] }));
+    await page.goto(`${BASE}/min-kalender/`);
+    await page.locator("[data-date]").nth(10).waitFor({ timeout: 20000 });
+    await page.getByRole("button", { name: /Nästa månad/i }).first().click();
+    await page.waitForTimeout(500);
+    const marked = () => page.locator("[data-date]").evaluateAll((x) => x.filter((e) => /kan jobba$/.test(e.getAttribute("aria-label"))).map((e) => e.dataset.date.slice(8)).join());
+    await page.locator("[data-date]").nth(8).tap();
+    await page.waitForTimeout(400);
+    refuse = true;
+    await page.locator("[data-date]").nth(10).tap();
+    await page.waitForTimeout(100);
+    const quick = await marked();
+    await page.getByText(/kunde inte markeras/).waitFor({ timeout: 5000 });
+    check(quick === "09,11" && (await marked()) === "09", "a day is marked at once, and unmarked with a message when refused", `${quick} then ${await marked()}`);
+
+    const offer = (n) => ({ pass_id: `00000000-0000-0000-0000-00000000000${n}`, work_date: `2099-01-0${n}`, start_time: "07:00:00", end_time: "16:00:00", planned_hours: 8, project_name: n === 5 ? "Villa Björken" : "Villa Granen", site_address: "Björkvägen 3" });
+    await page.route("**/rest/v1/my_offer*", (r) => r.fulfill({ json: [offer(5), offer(6)] }));
+    await page.route("**/rest/v1/rpc/accept_offer", no);
+    await page.goto(`${BASE}/`);
+    await page.getByText("Villa Björken").waitFor({ timeout: 20000 });
+    await page.getByRole("button", { name: /^Acceptera/i }).first().tap();
+    await page.waitForTimeout(100);
+    const gone = !(await page.getByText("Villa Björken").count());
+    const early = await page.getByText("Passet är ditt").count();
+    await page.getByText(/Passet kunde inte tas/).waitFor({ timeout: 5000 });
+    check(gone && !early && (await page.getByText("Villa Björken").count()) === 1, "an offer leaves at once, is not called booked, and comes back when refused", `gone ${gone} early ${early}`);
+
+    // Opened again: last time's rows while the question is on its way.
+    const go = (p) => page.evaluate((x) => window.next.router.push(x), p);
+    await page.route("**/rest/v1/my_shift*", (r) => r.fulfill({ json: [{ id: "00000000-0000-0000-0000-000000000001", work_date: "2099-01-04", start_time: "07:00:00", end_time: "16:00:00", project_name: "Kvarteret Eken", site_address: "Storgatan 12", confirmed_hours: null, filed: false, day_confirmed: false }] }));
+    await go("/mina-pass/");
+    await page.getByText("Kvarteret Eken").first().waitFor({ timeout: 10000 });
+    await go("/");
+    await page.waitForURL((u) => u.pathname === "/");
+    await page.unroute("**/rest/v1/my_shift*");
+    await page.route("**/rest/v1/my_shift*", (r) => new Promise((ok) => setTimeout(ok, 3000)).then(() => r.fulfill({ json: [] })));
+    await page.waitForTimeout(300);
+    const t = Date.now();
+    await go("/mina-pass/");
+    await page.waitForURL(/mina-pass/);
+    await page.getByText("Kvarteret Eken").first().waitFor({ timeout: 2500 });
+    check(Date.now() - t < 1000, `a screen opened again shows its rows in ${Date.now() - t} ms, before the database answers`);
+    await page.getByText("Kvarteret Eken").first().waitFor({ state: "detached", timeout: 6000 });
+    ok("and the answer replaces them");
+
+    await go("/");
+    await page.getByRole("button", { name: /^Profil/ }).tap();
+    await page.getByRole("button", { name: "Logga ut" }).tap();
+    await page.waitForURL(/login/, { timeout: 12000 });
+    // The same page load, somebody else: nothing of the last person's is drawn.
+    await page.locator('input[type="email"]').fill(WORKERS[2].email);
+    await page.locator('input[type="password"]').fill(WORKERS[2].password);
+    await page.evaluate(() => { window.__seen = false; new MutationObserver(() => { if (document.body.innerText.includes("Villa")) window.__seen = true; }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+    await page.unroute("**/rest/v1/my_offer*");
+    await page.route("**/rest/v1/my_offer*", (r) => r.fulfill({ json: [] }));
+    await page.getByRole("button", { name: "Logga in", exact: true }).click();
+    await page.getByRole("button", { name: /^Profil/ }).waitFor({ timeout: 25000 });
+    await page.waitForTimeout(500);
+    check(!(await page.evaluate(() => window.__seen)), "the next person to sign in sees none of it");
+    await page.context().close();
+  },
+
+  /** Invariant 8 on the calendars: Stresstest AB has shifts on deleted projects on 25 December. */
+  async deleted() {
+    const page = await phone();
+    await login(page, ADMIN);
+    await page.goto(`${BASE}/kalender/`);
+    await page.locator("[data-date], main a[href*='datum=2026-12-25'], [data-day]").first().waitFor({ timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    check(!(await page.locator("body").innerText()).split("\n").includes("Projekt"), "no nameless project on the calendar");
+    await page.goto(`${BASE}/dag/?datum=2026-12-25`);
+    await page.locator('[data-day-timeline="2026-12-25"][aria-busy=false]').waitFor({ timeout: 20000 });
+    check((await page.locator('[data-pass-block]').count()) === 0, "and none on its day");
+    await page.context().close();
   },
 
   /** The date chips: tapped through and swiped, measured on every frame. */

@@ -8,6 +8,7 @@ import {
 } from "@/components/soft";
 import { HANDELSE_COLUMNS, type Handelse } from "@/components/handelse";
 import { PersonligKalender } from "@/components/personlig-kalender";
+import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, stockholmToday } from "@/lib/dates";
 import { useAccount } from "@/lib/account";
@@ -72,8 +73,8 @@ const MAX_STRIPES = 4;
  */
 function Skiftkalender() {
   const [month, setMonth] = useState(() => stockholmToday().slice(0, 7));
-  const [passes, setPasses] = useState<PassRow[] | null>(null);
-  const [events, setEvents] = useState<Handelse[]>([]);
+  const [passes, setPasses] = useKept<PassRow[] | null>(`kalender-${month}`, null);
+  const [events, setEvents] = useKept<Handelse[]>(`kalender-arenden-${month}`, NOTHING);
   const [error, setError] = useState<string | null>(null);
   const colourOf = useMonthColour(month);
 
@@ -85,6 +86,8 @@ function Skiftkalender() {
     void (async () => {
       const { data, error } = await getSupabase()
         .from("pass")
+        // `!inner`: a deleted project cannot be read, and its shifts count
+        // nowhere (invariant 8) instead of being drawn as a nameless one.
         // The plain FK, named: pass carries M1's composite one too, and an
         // unhinted embed is ambiguous. See pendingDays() for the whole reason.
         .select("id, project_id, work_date, project!pass_project_id_fkey!inner(name)")
@@ -96,7 +99,7 @@ function Skiftkalender() {
       if (!active) return;
       if (error) {
         setError(fel(error, "Kunde inte läsa månadens pass. Ladda om sidan."));
-        setPasses([]);
+        setPasses((p) => p ?? NOTHING);
         return;
       }
       setPasses((data ?? []).map((p) => ({
@@ -107,7 +110,7 @@ function Skiftkalender() {
       })));
     })();
     return () => { active = false; };
-  }, [first, daysInMonth]);
+  }, [first, daysInMonth, setPasses]);
 
   /**
    * The month's ärenden -- a SECOND read rather than a join, because they are a
@@ -133,7 +136,7 @@ function Skiftkalender() {
       if (active) setEvents((data ?? []) as Handelse[]);
     })();
     return () => { active = false; };
-  }, [first, daysInMonth]);
+  }, [first, daysInMonth, setEvents]);
 
   // date -> project ids working that date; and the projects on screen
   const byDate = new Map<string, Set<string>>();

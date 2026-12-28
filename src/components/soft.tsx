@@ -757,8 +757,8 @@ export function Switch({
     >
       <span
         aria-hidden
-        className="absolute top-[2px] h-[27px] w-[27px] rounded-full transition-[left] duration-150"
-        style={{ left: checked ? 22 : 2, background: C.surface, boxShadow: "0 1px 3px rgba(36,24,15,.22)" }}
+        className="absolute left-[2px] top-[2px] h-[27px] w-[27px] rounded-full transition-transform duration-150"
+        style={{ transform: checked ? "translateX(20px)" : undefined, background: C.surface, boxShadow: "0 1px 3px rgba(36,24,15,.22)" }}
       />
     </button>
   );
@@ -862,7 +862,7 @@ export function PrimaryButton({
       // (Skapa skift, Spara, Stäng passet), so it is the one that taps back.
       onClick={() => { tapLight(); onClick?.(); }}
       disabled={disabled}
-      className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
+      className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
       style={{
         letterSpacing: "-.2px",
         background: disabled ? C.hairline : C.accent,
@@ -965,6 +965,36 @@ export function NewDot({ className = "" }: { className?: string }) {
       className={`block h-[10px] w-[10px] shrink-0 rounded-full ${className}`}
       style={{ background: C.accent, boxShadow: `0 0 0 2px ${C.ground}` }}
     />
+  );
+}
+
+/**
+ * A list that is on its way, in the shape it will have: `above` are the
+ * controls over it by height, then `rows` cards of `height`. What comes takes
+ * the same places, so nothing jumps. Says "Laddar…" to a screen reader.
+ */
+export function Skeleton({ rows = 4, height = 76, above = [], bare = false }: {
+  rows?: number;
+  height?: number;
+  above?: number[];
+  /** Inside something that already has the page's sides. */
+  bare?: boolean;
+}) {
+  return (
+    <div role="status" aria-busy="true" className={bare ? undefined : "px-4 pt-[6px]"}>
+      <span className="sr-only">Laddar…</span>
+      <div aria-hidden className="flex animate-pulse flex-col gap-[10px] motion-reduce:animate-none">
+        {above.map((h, i) => (
+          <span key={`a${i}`} className="block w-full rounded-full" style={{ height: h, background: C.panel }} />
+        ))}
+        {Array.from({ length: rows }, (_, i) => (
+          <span key={i} className="flex w-full flex-col justify-center gap-[9px] rounded-[14px] px-4" style={{ height, background: C.surface, boxShadow: SHADOW.flat }}>
+            <span className="block h-[14px] w-3/5 rounded-full" style={{ background: C.hairline }} />
+            <span className="block h-[11px] w-2/5 rounded-full" style={{ background: C.panel }} />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 

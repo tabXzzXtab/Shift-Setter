@@ -74,11 +74,16 @@ export async function pendingDays(): Promise<PendingDay[]> {
    * läsa dagarna som väntar", so it stays until the tenant column stops
    * carrying its own foreign key.
    */
-  const { data: passes, error } = await sb
-    .from("pass")
-    .select("id, project_id, work_date, start_time, end_time, start_time_original, end_time_original, planned_hours, project!pass_project_id_fkey(name, site_address)")
-    .is("deleted_at", null)
-    .order("work_date");
+  // Three questions that do not need each other's answers, asked together.
+  const [{ data: passes, error }, { data: days }, mine] = await Promise.all([
+    sb.from("pass")
+      .select("id, project_id, work_date, start_time, end_time, start_time_original, end_time_original, planned_hours, project!pass_project_id_fkey(name, site_address)")
+      .is("deleted_at", null)
+      .order("work_date"),
+    sb.from("project_day")
+      .select("project_id, work_date, confirmed_at, vad_vi_gjorde, rejected_at, rejection_note, flagged_as"),
+    myWorkerId(),
+  ]);
 
   if (error) throw new Error(error.message);
 
@@ -91,10 +96,6 @@ export async function pendingDays(): Promise<PendingDay[]> {
   );
   if (ended.length === 0) return [];
 
-  const { data: days } = await sb
-    .from("project_day")
-    .select("project_id, work_date, confirmed_at, vad_vi_gjorde, rejected_at, rejection_note, flagged_as");
-
   const done = new Set(
     (days ?? [])
       .filter((d) => d.confirmed_at || d.flagged_as)
@@ -103,7 +104,7 @@ export async function pendingDays(): Promise<PendingDay[]> {
   const record = new Map((days ?? []).map((d) => [`${d.project_id}|${d.work_date}`, d]));
 
   const unconfirmed = ended.filter((p) => !done.has(`${p.project_id}|${p.work_date}`));
-  const open = await onlyMine(unconfirmed);
+  const open = await onlyMine(unconfirmed, mine);
 
   // Grouped by project and date: one day is one confirmation, however many
   // shifts ran on it.
@@ -196,6 +197,18 @@ export async function pendingSummaries(limit?: number): Promise<PendingSummary[]
   });
 }
 
+async function myWorkerId(): Promise<string | null> {
+  const sb = getSupabase();
+  // The id in the session on this device; what it may read is the database's call.
+  const { data } = await sb.auth.getSession();
+  const { data: me } = await sb
+    .from("account_directory")
+    .select("worker_id")
+    .eq("id", data.session?.user.id ?? "")
+    .maybeSingle();
+  return me?.worker_id ?? null;
+}
+
 /**
  * Drop the days somebody else is standing on.
  *
@@ -206,17 +219,10 @@ export async function pendingSummaries(limit?: number): Promise<PendingSummary[]
  */
 async function onlyMine<T extends { project_id: string; work_date: string }>(
   days: T[],
+  mine: string | null,
 ): Promise<T[]> {
   if (days.length === 0) return days;
   const sb = getSupabase();
-
-  const { data: auth } = await sb.auth.getUser();
-  const { data: me } = await sb
-    .from("account_directory")
-    .select("worker_id")
-    .eq("id", auth.user?.id ?? "")
-    .maybeSingle();
-  const mine = me?.worker_id ?? null;
 
   const { data: leaders } = await sb
     .from("tilldelning")

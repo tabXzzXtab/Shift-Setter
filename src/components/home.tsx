@@ -1,14 +1,16 @@
 "use client";
 
 import { RaderaMittKonto } from "@/components/radera-konto";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAccount } from "@/lib/account";
+import { useAccount, type Role } from "@/lib/account";
+import { useKept } from "@/lib/use-kept";
+import { begin } from "@/lib/cache";
 import { SETUP_ROUTE, companySetupNeeded } from "@/lib/company-setup";
 import { automatedWithoutOptIn, sessionStep, tourComplete } from "@/lib/tour/storage";
 import { useTourSandbox } from "./tour/tour-provider";
 import { registerToken } from "@/lib/push";
-import { HomeAdmin } from "./home-admin";
+import { HomeAdmin, readHomeProjects } from "./home-admin";
 import { HomeArbetsledare } from "./home-arbetsledare";
 import { HomeArbetare } from "./home-arbetare";
 import { EmptyState, SignOut, SoftScreen } from "./soft";
@@ -24,6 +26,12 @@ import { EmptyState, SignOut, SoftScreen } from "./soft";
  * takes effect on the next load instead of persisting stale until the token
  * expires.
  */
+const NEXT_PAGES: Record<Role, string[]> = {
+  admin: ["/kalender/", "/dag/", "/projekt/", "/historik/", "/snabb/", "/pass/ny/", "/timmar/", "/konton/", "/notiser/"],
+  arbetsledare: ["/bekrafta/", "/mina-pass/", "/kalender/", "/dag/", "/historik/", "/projekt/", "/timmar/", "/notiser/"],
+  arbetare: ["/mina-pass/", "/oppna-pass/", "/min-kalender/", "/dag/", "/timmar/", "/notiser/"],
+};
+
 export function Home() {
   const { account, loading } = useAccount();
 
@@ -59,7 +67,24 @@ export function Home() {
    * glimpsed on the way past.
    */
   const router = useRouter();
-  const [homeFor, setHomeFor] = useState<string | null>(null);
+  // The pages this home leads to, fetched while nothing else is going on, so
+  // that opening one is only its data. The menus are not links until opened,
+  // which is why Next's own prefetch does not reach them.
+  const role = account?.role;
+  useEffect(() => {
+    if (!role) return;
+    // One at a time and late: started with the first load, it slowed it down.
+    let i = 0;
+    let t = setTimeout(function next() {
+      const page = NEXT_PAGES[role][i++];
+      if (!page) return;
+      router.prefetch(page);
+      t = setTimeout(next, 250);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [role, router]);
+
+  const [homeFor, setHomeFor] = useKept<string | null>("hem-for", null);
   // THE GUIDE FIRST (owner, 2026-10-06): the admin's guide runs on the
   // sandbox's company (lib/tour/sandbox.ts), so Ställ in ditt företag waits
   // until it is over -- not started yet on this device, or running now. When
@@ -70,6 +95,8 @@ export function Home() {
   useEffect(() => {
     if (!account || account.role !== "admin") return;
     let live = true;
+    // The list behind the question, asked for at the same time.
+    begin("hem-admin", readHomeProjects);
     void (async () => {
       const needed = await companySetupNeeded(account.id, account.role);
       if (!live) return;
@@ -79,7 +106,7 @@ export function Home() {
       else setHomeFor(account.id);
     })();
     return () => { live = false; };
-  }, [account, router, guiding]);
+  }, [account, router, guiding, setHomeFor]);
 
   if (loading) return <SoftScreen title="Laddar…"><span /></SoftScreen>;
 

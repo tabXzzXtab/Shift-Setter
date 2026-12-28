@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, EmptyState, SHADOW, SoftNotice, SoftScreen, Tag,
+  C, EmptyState, SHADOW, SoftNotice, SoftScreen, Tag, Skeleton,
 } from "@/components/soft";
+import { useKept, NOTHING } from "@/lib/use-kept";
+import { tapLight } from "@/lib/haptics";
 import { getSupabase } from "@/lib/supabase/client";
 import { hhmm, longDayHeading } from "@/lib/dates";
 import { fel } from "@/lib/fel";
@@ -64,7 +66,7 @@ type Toast = { tone: "live" | "stop"; text: string };
  * grouping is a fold rather than a sort.
  */
 function OppnaPass() {
-  const [rows, setRows] = useState<Open[] | null>(null);
+  const [rows, setRows] = useKept<Open[] | null>("oppna-pass", null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   /** The pass in flight, so a second thumb cannot start a second accept. */
@@ -101,7 +103,7 @@ function OppnaPass() {
       if (!active) return;
       if (error) {
         setError(fel(error, "Kunde inte läsa de öppna passen. Ladda om sidan."));
-        setRows([]);
+        setRows((r) => r ?? NOTHING);
         return;
       }
       setError(null);
@@ -109,7 +111,7 @@ function OppnaPass() {
       if (accountId) markOpenPassesSeen(accountId, (data ?? []).flatMap((r) => (r.pass_id ? [r.pass_id] : [])));
     })();
     return () => { active = false; };
-  }, [reload, accountId]);
+  }, [reload, accountId, setRows]);
 
   /**
    * A confirmation is a flash; a refusal is something to read. Only the
@@ -127,19 +129,22 @@ function OppnaPass() {
   }
 
   async function boka(passId: string) {
+    tapLight();
     setBusy(passId);
     setToast(null);
+    // The card goes under the thumb. Only the database's yes says it is theirs;
+    // a no puts the card back with the reason.
+    const before = rows;
+    setRows((r) => (r ?? []).filter((x) => x.pass_id !== passId));
 
     const { error } = await getSupabase().rpc("accept_offer", { p_pass: passId });
 
     if (!live.current) return;
 
     if (error) {
+      setRows(before);
       say("stop", fel(error, "Passet kunde inte bokas. Prata med din arbetsledare."));
     } else {
-      // The card goes at once, so the press has an answer before the round
-      // trip does. The refetch below then lets the view have the last word.
-      setRows((r) => (r ?? []).filter((x) => x.pass_id !== passId));
       say("live", "Passet är ditt.");
     }
 
@@ -164,7 +169,7 @@ function OppnaPass() {
       )}
 
       {rows === null && (
-        <div className="px-4 pt-5"><EmptyState>Laddar…</EmptyState></div>
+        <Skeleton rows={4} height={148} />
       )}
 
       {rows !== null && rows.length === 0 && (

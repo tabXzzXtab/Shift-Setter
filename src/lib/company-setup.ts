@@ -27,16 +27,16 @@ export async function companySetupNeeded(accountId: string, role: Role): Promise
   if (role !== "admin") return false;
   try {
     const sb = getSupabase();
-    const [{ data: me }, { data: acting }, { data: tenants }] = await Promise.all([
+    const [{ data: me }, { data: acting }, { data: tenants }, { data: branding, error }] = await Promise.all([
       sb.from("account").select("super_admin").eq("id", accountId).maybeSingle(),
       sb.rpc("acting_tenant"),
       sb.from("tenant").select("id"),
+      sb.from("tenant_branding").select("tenant_id, address, contact_name, phone"),
     ]);
     if (me?.super_admin || (Array.isArray(acting) && acting.length > 0)) return false;
     if (!tenants || tenants.length !== 1) return false;
-    const { data: b, error } = await sb.from("tenant_branding")
-      .select("address, contact_name, phone").eq("tenant_id", tenants[0]!.id).maybeSingle();
     if (error) return false;
+    const b = branding?.find((x) => x.tenant_id === tenants[0]!.id);
     return !(b?.address && b.contact_name && b.phone);
   } catch {
     return false;

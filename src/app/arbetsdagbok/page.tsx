@@ -13,7 +13,6 @@ import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, stampToTime, stockholmToday, svDate } from "@/lib/dates";
 import { Bristsurvey, fetchGaps, hasGaps, type Gaps } from "@/components/bristsurvey";
 import type { DocDay, DocPayload } from "@/lib/doc/arbetsdagbok";
-import { arbetsdagbokFilename, buildArbetsdagbokPdf } from "@/lib/doc/pdf";
 import { loadSender } from "@/lib/doc/sender";
 import { fel } from "@/lib/fel";
 import { isNative, shareNativeFile, writeNativeFile } from "@/lib/native-file";
@@ -392,6 +391,7 @@ function Arbetsdagbok() {
       sender,
       days: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)),
     });
+    void import("@/lib/doc/pdf");   // on hand by the time the button is pressed
     tourSignal("arbetsdagbok-generated");
     setBusy(false);
   }
@@ -406,6 +406,7 @@ function Arbetsdagbok() {
     setDownloading(true);
     setError(null);
     try {
+      const { arbetsdagbokFilename, buildArbetsdagbokPdf } = await import("@/lib/doc/pdf");
       const bytes = await buildArbetsdagbokPdf(payload);
       const name = arbetsdagbokFilename(from, to, payload.cover.project);
       // Uint8Array -> ArrayBuffer slice keeps TypeScript and the Blob

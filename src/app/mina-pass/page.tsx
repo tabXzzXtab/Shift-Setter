@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, EmptyState, SHADOW, Segmented, SoftNotice, SoftScreen,
+  C, Card, EmptyState, SHADOW, Segmented, SoftNotice, SoftScreen, Skeleton,
 } from "@/components/soft";
 import { Tillganglighet } from "@/components/tillganglighet";
+import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, longDayHeading, stampToTime, stockholmToday } from "@/lib/dates";
 import { fel } from "@/lib/fel";
@@ -62,7 +63,7 @@ function hoursLine(s: Shift): string {
  */
 function MinaPass() {
   const [view, setView] = useState<View>("kommande");
-  const [shifts, setShifts] = useState<Shift[] | null>(null);
+  const [shifts, setShifts] = useKept<Shift[] | null>("mina-pass", null);
   const [error, setError] = useState<string | null>(null);
 
   const today = stockholmToday();
@@ -81,18 +82,18 @@ function MinaPass() {
       if (!active) return;
       if (error) {
         setError(fel(error, "Kunde inte läsa dina pass. Ladda om sidan, eller prata med din arbetsledare."));
-        setShifts([]);
+        setShifts((s) => s ?? NOTHING);
         return;
       }
       setShifts((data ?? []) as Shift[]);
     })();
     return () => { active = false; };
-  }, []);
+  }, [setShifts]);
 
   if (shifts === null) {
     return (
       <SoftScreen title="Se dina pass" back="/">
-        <div className="px-4 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</div>
+        <Skeleton above={[44]} rows={5} height={92} />
       </SoftScreen>
     );
   }

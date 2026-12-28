@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
   Avatar, C, ChevronRight, DangerButton, EmptyState, SecondaryButton, SHADOW,
-  SoftDialog, SoftInput, SoftNotice, SoftScreen, SoftToast,
+  SoftDialog, SoftInput, SoftNotice, SoftScreen, SoftToast, Skeleton,
 } from "@/components/soft";
+import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, type Role } from "@/lib/account";
 import { signAvatars } from "@/lib/avatar";
@@ -76,10 +77,12 @@ const TrashIcon = () => (
  * Removal goes through public.delete_account(), which refuses a non-admin in
  * the database.
  */
+const NO_FACES = new Map<string, string>();
+
 function AllaKonton() {
   const { account } = useAccount();
-  const [rows, setRows] = useState<Konto[] | null>(null);
-  const [faces, setFaces] = useState<Map<string, string>>(new Map());
+  const [rows, setRows] = useKept<Konto[] | null>("konton", null);
+  const [faces, setFaces] = useKept<Map<string, string>>("konton-bilder", NO_FACES);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   /** A removal with nothing else to say fades; a warning stays as `note`. */
@@ -102,7 +105,7 @@ function AllaKonton() {
       if (!live) return;
       if (error) {
         setError(fel(error, "Kunde inte läsa kontona. Ladda om sidan."));
-        setRows([]);
+        setRows((r) => r ?? NOTHING);
         return;
       }
       const list = (data ?? []) as Konto[];
@@ -112,7 +115,7 @@ function AllaKonton() {
       setFaces(await signAvatars(list.map((k) => k.avatar_path)));
     })();
     return () => { live = false; };
-  }, [tick]);
+  }, [tick, setFaces, setRows]);
 
   /**
    * Removal, at once. public.delete_account() takes the login and the contact
@@ -159,7 +162,7 @@ function AllaKonton() {
   if (rows === null) {
     return (
       <SoftScreen title="Hitta ett konto" back="/installningar">
-        <p className="px-5 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+        <Skeleton above={[56, 52]} rows={7} height={64} />
       </SoftScreen>
     );
   }
@@ -178,7 +181,7 @@ function AllaKonton() {
         <div className="flex gap-[10px]">
           <Link
             href="/arbetare/ny"
-            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-full h-14 text-[17px] font-bold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
+            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-full h-14 text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985]"
             style={{
               letterSpacing: "-.3px",
               background: C.accent,
@@ -193,7 +196,7 @@ function AllaKonton() {
           </Link>
           <Link
             href="/arbetare/ny-bulk"
-            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-full h-14 text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
+            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-full h-14 text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
             style={{
               letterSpacing: "-.2px",
               background: C.surface,

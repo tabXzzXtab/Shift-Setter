@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 import { useTourSandbox } from "./tour/tour-provider";
 import { SANDBOX_PROJECT } from "@/lib/tour/sandbox";
 import {
-  C, EmptyState, GroupedList, HomeTitle, SHADOW, SignOut, SoftNotice, SoftSheet,
+  C, EmptyState, GroupedList, HomeTitle, SHADOW, SignOut, SoftNotice, SoftSheet, Skeleton,
 } from "./soft";
+import { useKept, NOTHING } from "@/lib/use-kept";
+import { collect } from "@/lib/cache";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
 import { NotisBell } from "./notis-bell";
@@ -75,12 +77,20 @@ const PROFILE_MENU = [
   { href: "/konton", label: "Alla Konton" },
 ];
 
+/**
+ * project_hours is the list the landing page has always read -- the same rows
+ * RLS and the view's tenant predicate decide. Its hours column is no longer
+ * shown here, so it is no longer asked for. home.tsx begins it.
+ */
+export const readHomeProjects = async () =>
+  getSupabase().from("project_hours").select("project_id, name, site_address").order("name");
+
 export function HomeAdmin() {
   // THE ADMIN GUIDE'S SANDBOX (lib/tour/sandbox.ts): the project the guide
   // "created" is first in the list -- shown, never saved -- so step 8 has a
   // project to open whether or not the company has one yet.
   const sandbox = useTourSandbox();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useKept<Row[] | null>("hem-admin", null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<"menu" | "profile" | null>(null);
   /** Which project has its actions showing. Separate from `open`, which is
@@ -90,24 +100,18 @@ export function HomeAdmin() {
   useEffect(() => {
     let active = true;
     void (async () => {
-      // project_hours is the list the landing page has always read -- the
-      // same rows RLS and the view's tenant predicate decide. Its hours column
-      // is no longer shown here, so it is no longer asked for.
-      const { data, error } = await getSupabase()
-        .from("project_hours")
-        .select("project_id, name, site_address")
-        .order("name");
+      const { data, error } = await collect("hem-admin", readHomeProjects);
 
       if (!active) return;
       if (error) {
         setError(fel(error, "Kunde inte läsa projekten. Ladda om sidan."));
-        setRows([]);
+        setRows((r) => r ?? NOTHING);
         return;
       }
       setRows((data ?? []) as Row[]);
     })();
     return () => { active = false; };
-  }, []);
+  }, [setRows]);
 
   const list: Row[] | null = sandbox
     ? [{ project_id: SANDBOX_PROJECT.id, name: SANDBOX_PROJECT.name, site_address: SANDBOX_PROJECT.site_address },
@@ -181,7 +185,7 @@ export function HomeAdmin() {
         <div className="px-4 pt-[6px]">
             <Link
               href="/projekt/ny"
-              className="press-scale mb-[10px] flex h-14 w-full items-center justify-center gap-[10px] rounded-full text-[17px] font-bold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
+              className="press-scale mb-[10px] flex h-14 w-full items-center justify-center gap-[10px] rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985]"
               style={{
                 letterSpacing: "-.2px",
                 background: C.accent,
@@ -221,7 +225,7 @@ export function HomeAdmin() {
           </div>
 
           {list === null && (
-            <p className="px-1 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+            <Skeleton bare rows={4} height={76} />
           )}
           {list !== null && list.length === 0 && <EmptyState>Inga projekt än.</EmptyState>}
 

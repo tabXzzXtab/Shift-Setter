@@ -25,6 +25,7 @@
     "check:pdf-download": "node scripts/pdf-download-check.mjs",
     "check:look": "node scripts/look-check.mjs",
     "check:safe-area": "node scripts/safe-area-check.mjs",
+    "perf": "node scripts/perf.mjs",
     "check:app-feel": "node scripts/app-feel-check.mjs",
     "check:pdf-split": "node scripts/pdf-split-check.mjs",
     "walkthrough:kalender": "node scripts/walkthrough-kalender.mjs",

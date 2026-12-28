@@ -324,7 +324,7 @@ export function NyArbetareForm({
               type="button"
               onClick={copyLogin}
               aria-describedby="skapa-hjalp"
-              className="press-scale flex h-14 w-full items-center justify-center gap-[10px] rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
+              className="press-scale flex h-14 w-full items-center justify-center gap-[10px] rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
               style={{
                 letterSpacing: "-.4px",
                 background: ready ? C.accent : C.hairline,
@@ -361,7 +361,7 @@ export function NyArbetareForm({
           }}
           disabled={saving}
           aria-describedby="skapa-hjalp"
-          className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
+          className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
           style={{
             letterSpacing: "-.4px",
             background: copied ? C.accent : C.hairline,

@@ -82,6 +82,8 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="sv" className={inter.variable}>
+      {/* The first question to the database is the slowest: shake hands early. */}
+      <head><link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" /></head>
       <body className="text-[#24180f] antialiased">
         <AuthProvider>
           <NativeShell />

@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { SoftNastaPass } from "./nasta-pass-card";
 import { OfferStack, type Offer } from "./offer-stack";
 import { GroupedList, NewDot, SignOut, SoftSheet } from "./soft";
+import { useKept } from "@/lib/use-kept";
+import { tapLight } from "@/lib/haptics";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, passEndAt, stampToTime, stockholmToday } from "@/lib/dates";
 import { stampGate } from "@/lib/geo";
@@ -102,8 +104,8 @@ const Chevron = () => (
  * "Logga ut" inside one of them is the app's single SignOut.
  */
 export function HomeArbetare() {
-  const [shift, setShift] = useState<Shift | null | undefined>(undefined);
-  const [offers, setOffers] = useState<Offer[] | null>(null);
+  const [shift, setShift] = useKept<Shift | null | undefined>("hem-pass", undefined);
+  const [offers, setOffers] = useKept<Offer[] | null>("hem-erbjudanden", null);
   /** Stamped when the offers arrive; see `front` below. */
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
@@ -210,7 +212,7 @@ export function HomeArbetare() {
     })();
 
     return () => { live = false; };
-  }, [reload]);
+  }, [reload, setOffers, setShift]);
 
   /**
    * THE GEOFENCE, AND WHAT IT IS NOT.
@@ -232,6 +234,7 @@ export function HomeArbetare() {
    */
   async function stamp(kind: "in" | "out" | "lunch_start" | "lunch_end") {
     if (!shift || busy || checking) return;
+    tapLight();
     setError(null);
 
     // Only arriving and leaving are fenced. A break is often taken off site
@@ -259,13 +262,19 @@ export function HomeArbetare() {
   }
 
   async function respond(passId: string, take: boolean) {
+    tapLight();
     setBusy(true);
+    // The card goes under the thumb; the words come with the database's
+    // answer, and a no puts the card back. The buttons stay shut until then.
+    const before = offers;
+    setOffers((o) => (o ?? []).filter((x) => x.pass_id !== passId));
     setError(null);
     setNote(null);
     const { error } = await getSupabase()
       .rpc(take ? "accept_offer" : "decline_offer", { p_pass: passId });
 
     if (error) {
+      setOffers(before);
       // Losing a race is normal here, so it is worded as a fact, not a fault.
       setNote(/full|not offered/i.test(error.message)
         ? "Någon annan hann först. Passet är taget."
@@ -454,7 +463,7 @@ export function HomeArbetare() {
                 onClick={() => stamp(onLunch ? "lunch_end" : clockedIn ? "out" : "in")}
                 disabled={waiting}
                 aria-busy={waiting}
-                className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985] disabled:opacity-60"
+                className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985] disabled:opacity-60"
                 style={{
                   letterSpacing: "-.5px",
                   background: onLunch ? ACCENT : primaryFill,

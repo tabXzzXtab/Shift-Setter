@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
-import { C, EmptyState, SecondaryButton, SoftNotice, SoftScreen } from "@/components/soft";
+import { C, EmptyState, SecondaryButton, SoftNotice, SoftScreen, Skeleton } from "@/components/soft";
+import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
 import { svDate } from "@/lib/dates";
@@ -26,7 +27,7 @@ import { notisHref, notisText, type NotisRow } from "@/lib/notiser";
  */
 function Notiser() {
   const router = useRouter();
-  const [rows, setRows] = useState<NotisRow[] | null>(null);
+  const [rows, setRows] = useKept<NotisRow[] | null>("notiser", null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -40,28 +41,34 @@ function Notiser() {
         .order("created_at", { ascending: false })
         .limit(200);
       if (!live) return;
-      if (e) { setError(fel(e, "Notiserna kunde inte läsas. Ladda om sidan.")); setRows([]); return; }
+      if (e) { setError(fel(e, "Notiserna kunde inte läsas. Ladda om sidan.")); setRows((r) => r ?? NOTHING); return; }
       setRows((data ?? []) as NotisRow[]);
     })();
     return () => { live = false; };
-  }, [reload]);
+  }, [reload, setRows]);
 
   const unread = (rows ?? []).filter((r) => !r.read_at).length;
 
   async function markAll() {
     setBusy(true);
     setError(null);
+    const before = rows;
+    const at = new Date().toISOString();
+    setRows((r) => r && r.map((x) => (x.read_at ? x : { ...x, read_at: at })));
     const { error: e } = await getSupabase().rpc("mark_notifications_read", {});
+    if (e) setRows(before);
     if (e) setError(fel(e, "Notiserna kunde inte markeras som lästa. Försök igen."));
     setBusy(false);
     setReload((n) => n + 1);
   }
 
-  async function open(n: NotisRow) {
+  function open(n: NotisRow) {
     if (!n.read_at) {
-      // Marked before leaving, so the count on the bell is right when the
-      // reader comes back. A failure here is not worth stopping them for.
-      await getSupabase().rpc("mark_notifications_read", { p_ids: [n.id] });
+      // Sent on the way out and not waited for: the tap opens the page. A
+      // failure here is not worth stopping them for.
+      const at = new Date().toISOString();
+      setRows((r) => r && r.map((x) => (x.id === n.id ? { ...x, read_at: at } : x)));
+      void getSupabase().rpc("mark_notifications_read", { p_ids: [n.id] }).then(() => {});
     }
     router.push(notisHref(n));
   }
@@ -75,7 +82,7 @@ function Notiser() {
       {error && <div className="px-4 pt-[6px]"><SoftNotice tone="stop">{error}</SoftNotice></div>}
 
       {rows === null && (
-        <p className="px-4 pt-[6px] text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+        <Skeleton rows={6} height={84} />
       )}
 
       {rows !== null && rows.length === 0 && !error && (

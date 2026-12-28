@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AuthGate } from "@/components/auth-gate";
-import { C, DangerButton, SecondaryButton, EmptyState, SHADOW, SoftDialog, SoftNotice, SoftScreen, SoftToast } from "@/components/soft";
+import { C, DangerButton, SecondaryButton, EmptyState, SHADOW, SoftDialog, SoftNotice, SoftScreen, SoftToast, Skeleton } from "@/components/soft";
 import { useAccount } from "@/lib/account";
+import { useKept } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 
 type Project = {
@@ -109,13 +110,15 @@ function matches(p: Project, leaderNames: string[], query: string): boolean {
  * even when that field is not visible on the face; the visible fields that do
  * match get highlighted.
  */
+const NO_LEADERS = new Map<string, string[]>();
+
 function AllaProjekt() {
   const { account } = useAccount();
   const isAdmin = account?.role === "admin";
 
-  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [projects, setProjects] = useKept<Project[] | null>("projekt", null);
   /** project_id → array of leader names, for search only. */
-  const [leaderMap, setLeaderMap] = useState<Map<string, string[]>>(new Map());
+  const [leaderMap, setLeaderMap] = useKept<Map<string, string[]>>("projekt-ledare", NO_LEADERS);
   const [open, setOpen] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -190,12 +193,12 @@ function AllaProjekt() {
       }
       setLeaderMap(lm);
     })();
-  }, []);
+  }, [setLeaderMap, setProjects]);
 
   if (!projects) {
     return (
       <SoftScreen title="Välj ett projekt" back="/">
-        <p className="px-5 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+        <Skeleton above={[56, 52]} rows={5} height={88} />
       </SoftScreen>
     );
   }
@@ -247,7 +250,7 @@ function AllaProjekt() {
       <div className="px-4 pt-[6px]">
         <Link
           href="/projekt/ny"
-          className="press-scale mb-[10px] flex h-14 w-full items-center justify-center gap-[10px] rounded-full text-[17px] font-bold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
+          className="press-scale mb-[10px] flex h-14 w-full items-center justify-center gap-[10px] rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985]"
           style={{
             letterSpacing: "-.2px",
             background: C.accent,

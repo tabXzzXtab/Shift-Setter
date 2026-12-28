@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { C, EmptyState, SectionLabel, SHADOW } from "./soft";
+import { useKept } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, longDayHeading, passEndAt, stockholmToday } from "@/lib/dates";
 
@@ -72,7 +73,7 @@ const WINDOW = 25;
  * the two Stämpla In implementations came to disagree.
  */
 export function useNextShift(): Next | undefined {
-  const [rows, setRows] = useState<Shift[] | undefined>(undefined);
+  const [rows, setRows] = useKept<Shift[] | undefined>("nasta-pass", undefined);
   /** Bumped when the current shift ends, which is what re-picks the card. */
   const [now, setNow] = useState(() => Date.now());
 
@@ -105,7 +106,7 @@ export function useNextShift(): Next | undefined {
       );
     })();
     return () => { live = false; };
-  }, []);
+  }, [setRows]);
 
   // undefined while the rows are still coming; null once they are here and
   // nothing in them is still ahead.

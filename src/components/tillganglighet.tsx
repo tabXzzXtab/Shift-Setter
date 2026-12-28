@@ -52,6 +52,8 @@ export function Tillganglighet() {
   const [gestures, setGestures] = useState(0);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const waiting = useRef(0);
+  /** What the database holds, as far as this screen knows: what a refused write goes back to. */
+  const saved = useRef<Marks>({});
 
   const workerId = account?.worker_id ?? null;
   const first = `${month}-01`;
@@ -82,7 +84,8 @@ export function Tillganglighet() {
         setError(fel(error, "Kunde inte läsa dina markerade dagar. Ladda om sidan."));
         return;
       }
-      setMarks(Object.fromEntries((data ?? []).map((r) => [r.work_date, r.can_work])));
+      saved.current = Object.fromEntries((data ?? []).map((r) => [r.work_date, r.can_work]));
+      setMarks(saved.current);
     })();
     return () => { active = false; };
   }, [workerId, first, daysInMonth]);
@@ -92,6 +95,17 @@ export function Tillganglighet() {
     setMarks((m) => {
       const next = { ...m };
       if (on) next[date] = mode; else delete next[date];
+      return next;
+    });
+  }
+
+  /** Not saved, so not shown as saved. */
+  function putBack(days: string[]) {
+    setMarks((m) => {
+      const next = { ...m };
+      for (const d of days) {
+        if (saved.current[d] === undefined) delete next[d]; else next[d] = saved.current[d];
+      }
       return next;
     });
   }
@@ -111,6 +125,7 @@ export function Tillganglighet() {
     // One after the other: marked and cleared again must land in that order.
     waiting.current++;
     queue.current = queue.current.then(() => write(workerId, changed, now)).catch((e: unknown) => {
+      putBack(changed);
       setError(fel(e, "Dagarna kunde inte sparas. Försök igen när du har nät."));
     }).finally(() => {
       if (--waiting.current === 0) setSaving(false);
@@ -128,15 +143,17 @@ export function Tillganglighet() {
         derivesTenant(toSet.map((work_date) => ({ worker_id: workerId, work_date, can_work: now[work_date]! }))),
         { onConflict: "worker_id,work_date" },
       );
-      if (error) setError(fel(error, "Dagarna kunde inte markeras. Försök igen när du har nät."));
+      if (error) { putBack(toSet); setError(fel(error, "Dagarna kunde inte markeras. Försök igen när du har nät.")); }
+      else for (const d of toSet) saved.current[d] = now[d]!;
       // A day saved as one they CAN work -- what the tour asks for. Marking a
       // day they cannot is saved just the same, and is not that.
-      else if (toSet.some((d) => now[d] === true)) tourSignal("availability-saved");
+      if (!error && toSet.some((d) => now[d] === true)) tourSignal("availability-saved");
     }
     if (toClear.length) {
       const { error } = await sb.from("forval").delete()
         .eq("worker_id", workerId).in("work_date", toClear);
-      if (error) setError(fel(error, "Dagarna kunde inte avmarkeras. Försök igen när du har nät."));
+      if (error) { putBack(toClear); setError(fel(error, "Dagarna kunde inte avmarkeras. Försök igen när du har nät.")); }
+      else for (const d of toClear) delete saved.current[d];
     }
   }
 

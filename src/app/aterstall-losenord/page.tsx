@@ -76,7 +76,7 @@ export default function AterstallLosenordPage() {
         <div className="px-4 pt-[22px]">
           <Link
             href="/login"
-            className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
+            className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985]"
             style={{
               letterSpacing: "-.4px",
               background: C.accent,
