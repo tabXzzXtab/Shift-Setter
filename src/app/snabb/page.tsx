@@ -56,12 +56,20 @@ function svOrdinalDate(date: string): string {
   return `${d}:${suffix} ${month}${year}`;
 }
 
-const STRIP_MASK = "linear-gradient(to right, transparent, black 22%, black 78%, transparent)";
+const STRIP_MASK = "linear-gradient(to right, transparent, black 20%, black 80%, transparent)";
+// Every date chip is this wide, chosen or not, so chip i always stands at i * CHIP_STEP
+// and choosing one moves nothing.
+const CHIP_W = 148;
+const CHIP_GAP = 8;
+const CHIP_STEP = CHIP_W + CHIP_GAP;
 // A day's column takes this much of the screen, so the next day shows at the edge.
 const DAY_COL = 76;
 const DAY_GAP = 10;
 // Slow out of a fast start: the day lands with some weight instead of snapping.
 const SETTLE = "transform 420ms cubic-bezier(.22,.9,.24,1), opacity 420ms cubic-bezier(.22,.9,.24,1)";
+
+/** "3 december", and "2 jan 2027" when it is another year: a chip does not grow. */
+const chipDate = (d: string) => svDate(d).replace(/^(\d+ \p{L}{3})\p{L}* (\d{4})$/u, "$1 $2");
 
 const columnsOf = (track: HTMLElement | null) =>
   Array.from(track?.querySelectorAll<HTMLElement>(":scope > [data-day-col]") ?? []);
@@ -117,7 +125,7 @@ const hoursOk = (card: CardState) => !card.customGap || parseHours(card.customGa
 
 const svNumber = (h: number) => String(Math.round(Math.max(0, h) * 100) / 100).replace(".", ",");
 
-/* ── DayPainter: Skapa Pass's drag-to-pick calendar, past days allowed ── */
+/* ── DayPainter: Skapa Pass's calendar, tapped rather than dragged, past days allowed ── */
 
 function DayPainter({
   selected, onToggle,
@@ -132,6 +140,7 @@ function DayPainter({
       month={month}
       onMonthChange={setMonth}
       onPaint={onToggle}
+      tapOnly
       look={(date) => {
         const on = selected.has(date);
         return {
@@ -339,7 +348,6 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
   const [reload, setReload] = useState(0);
 
   const stripRef = useRef<HTMLDivElement>(null);
-  const chipRefs = useRef<Map<string, HTMLElement>>(new Map());
   const daysRef = useRef<HTMLDivElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
 
@@ -420,14 +428,6 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
     })();
   }, [reload]);
 
-  /* ── keep the chosen day in the middle of the strip ── */
-  useEffect(() => {
-    const row = stripRef.current;
-    const chip = currentDay ? chipRefs.current.get(currentDay) : undefined;
-    if (!row || !chip) return;
-    row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
-  }, [currentDay, sortedDays.length]);
-
   /* A drag crosses several days before React re-renders, so each toggle reads the latest set. */
   function toggleDay(date: string) {
     forgetRemoved(date);
@@ -503,6 +503,32 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
     idxRef.current = i;
     place(i, 0, true);
     setActiveDay(i);
+  }
+
+  /* ── the date strip: the chosen day stands in the middle ──
+     SCROLL POSITION AND NOTHING ELSE moves this row: no transform, no opacity, no chip that
+     changes size. Either the app scrolls it to the chosen day, or a finger scrolls it and the
+     day it stops on is chosen -- only a finger, or the app's own scroll would choose too. */
+  const stripTouch = useRef<{ down: boolean; moved: boolean }>({ down: false, moved: false });
+  const stripTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const row = stripRef.current;
+    if (!row || Math.abs(row.scrollLeft - dayIdx * CHIP_STEP) < 1) return;
+    stripTouch.current.moved = false;
+    row.scrollTo({ left: dayIdx * CHIP_STEP, behavior: prefersStill() ? "auto" : "smooth" });
+  }, [dayIdx, currentDay, sortedDays.length]);
+  useEffect(() => () => { if (stripTimer.current) clearTimeout(stripTimer.current); }, []);
+
+  function onStripScroll() {
+    if (stripTimer.current) clearTimeout(stripTimer.current);
+    if (!stripTouch.current.moved) return;
+    stripTimer.current = setTimeout(() => {
+      const row = stripRef.current;
+      if (!row || stripTouch.current.down || !stripTouch.current.moved) return;
+      stripTouch.current.moved = false;
+      const i = Math.max(0, Math.min(sortedDays.length - 1, Math.round(row.scrollLeft / CHIP_STEP)));
+      if (i !== idxRef.current) goToDay(i);
+    }, 140);
   }
 
   function onDaysPointerDown(e: React.PointerEvent) {
@@ -724,7 +750,6 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
     <SoftScreen
       title="Skiftfabrik"
       back="/"
-      subtitle="Skapa skift med egna tider per person."
     >
       <SoftToast message={toast} onDone={() => setToast(null)} />
 
@@ -876,46 +901,56 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
         <div className="px-4 pt-[14px]">
           {/* Date strip: the chosen day centred, the rest fading out both sides. */}
           {sortedDays.length > 0 && (
-            <div className="mb-[10px]">
+            // The mask is on this box, which never scrolls; the row scrolls inside it. On the
+            // scrolling row itself WebKit redraws the mask a frame behind the chips. A stacking
+            // context of its own keeps the turning cards below out of the row's painting.
+            <div
+              data-day-strip
+              className="relative isolate z-[1] -mx-4 mb-[10px]"
+              style={{ maskImage: STRIP_MASK, WebkitMaskImage: STRIP_MASK }}
+            >
               <div
                 ref={stripRef}
                 role="tablist"
                 aria-label="Dagar"
-                className="relative flex gap-[8px] overflow-x-auto py-[4px]"
+                className="flex overflow-x-auto overscroll-x-contain py-[4px] [&::-webkit-scrollbar]:hidden"
                 style={{
+                  gap: CHIP_GAP,
                   scrollbarWidth: "none",
                   scrollSnapType: "x mandatory",
-                  paddingInline: "50%",
-                  maskImage: STRIP_MASK,
-                  WebkitMaskImage: STRIP_MASK,
+                  paddingInline: `calc(50% - ${CHIP_W / 2}px)`,
                 }}
+                onTouchStart={() => { stripTouch.current = { down: true, moved: false }; }}
+                onTouchMove={() => { stripTouch.current.moved = true; }}
+                onTouchEnd={() => { stripTouch.current.down = false; onStripScroll(); }}
+                onTouchCancel={() => { stripTouch.current.down = false; onStripScroll(); }}
+                onWheel={() => { stripTouch.current.moved = true; }}
+                onScroll={onStripScroll}
               >
                 {sortedDays.map((d, i) => {
                   const on = i === dayIdx;
                   return (
                     <span
                       key={d}
-                      ref={(el) => {
-                        if (el) chipRefs.current.set(d, el);
-                        else chipRefs.current.delete(d);
-                      }}
-                      className="flex shrink-0 items-center rounded-full text-[14px] font-bold transition-[opacity,background-color] duration-150"
+                      data-day-chip
+                      className="relative h-[36px] shrink-0 rounded-full text-[14px] font-bold"
                       style={{
+                        width: CHIP_W,
                         scrollSnapAlign: "center",
                         background: on ? C.accent : C.surface,
-                        color: on ? C.onAccent : C.ink,
+                        color: on ? C.onAccent : C.text2,
                         border: `1px solid ${on ? C.accent : C.border}`,
-                        opacity: on ? 1 : 0.45,
                       }}
                     >
                       <button
                         type="button"
                         role="tab"
                         aria-selected={on}
+                        aria-label={svDate(d)}
                         onClick={() => goToDay(i)}
-                        className={`rounded-full py-[6px] pl-[14px] ${on ? "pr-[4px]" : "pr-[14px]"}`}
+                        className="h-full w-full truncate rounded-full px-[26px]"
                       >
-                        {svDate(d)}
+                        {chipDate(d)}
                       </button>
                       {on && (
                         <button
@@ -923,7 +958,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
                           aria-label={`Ta bort ${svDate(d)}`}
                           data-remove-day
                           onClick={() => removeDay(d)}
-                          className="mr-[3px] flex h-[28px] w-[28px] items-center justify-center rounded-full"
+                          className="absolute right-[3px] top-[3px] flex h-[28px] w-[28px] items-center justify-center rounded-full"
                         >
                           <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden>
                             <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -940,7 +975,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
           {/* Cards: one column per day, swiped like album covers. */}
           <div
             ref={carouselRef}
-            className="-mx-4"
+            className="relative isolate z-0 -mx-4"
             style={{ overflowX: "clip", overflowY: "visible", touchAction: "pan-y" }}
             onPointerDown={onDaysPointerDown}
             onPointerMove={onDaysPointerMove}

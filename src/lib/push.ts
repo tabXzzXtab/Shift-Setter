@@ -44,9 +44,17 @@ export function pushPlatform(): PushPlatform | null {
 /** What the OS currently thinks, without asking. */
 export type PushPermission = "granted" | "denied" | "prompt" | "unavailable";
 
+/**
+ * THE PLUGIN IS RETURNED INSIDE AN OBJECT, NEVER BARE. A Capacitor plugin is a
+ * proxy that answers to every name, `then` included, so an async function that
+ * returns one hands the runtime something it takes for a promise -- and waits
+ * for ever for it to settle. That is why "Logga ut" did nothing in the app
+ * (TestFlight, 2026-12-28): the button awaits forgetToken() first, and this
+ * never came back. In a browser it is never reached.
+ */
 async function plugin() {
   const { PushNotifications } = await import("@capacitor/push-notifications");
-  return PushNotifications;
+  return { push: PushNotifications };
 }
 
 /**
@@ -60,7 +68,7 @@ async function plugin() {
 export async function checkPermission(): Promise<PushPermission> {
   if (!pushPlatform()) return "unavailable";
   try {
-    const { receive } = await (await plugin()).checkPermissions();
+    const { receive } = await (await plugin()).push.checkPermissions();
     return receive === "granted" ? "granted" : receive === "denied" ? "denied" : "prompt";
   } catch {
     return "unavailable";
@@ -79,7 +87,7 @@ export async function checkPermission(): Promise<PushPermission> {
 export async function requestPermission(): Promise<PushPermission> {
   if (!pushPlatform()) return "unavailable";
   try {
-    const { receive } = await (await plugin()).requestPermissions();
+    const { receive } = await (await plugin()).push.requestPermissions();
     return receive === "granted" ? "granted" : receive === "denied" ? "denied" : "prompt";
   } catch {
     return "unavailable";
@@ -109,7 +117,7 @@ export async function registerToken(): Promise<string | null> {
   if (!platform) return null;
 
   try {
-    const push = await plugin();
+    const { push } = await plugin();
     if ((await push.checkPermissions()).receive !== "granted") return null;
 
     const token = await new Promise<string | null>((resolve) => {
@@ -163,7 +171,10 @@ export async function registerToken(): Promise<string | null> {
 export async function forgetToken(): Promise<void> {
   if (!pushPlatform()) return;
   try {
-    const push = await plugin();
+    const { push } = await plugin();
+    // Without permission nothing was ever filed (registerToken), so there is
+    // nothing to take back and nobody to keep waiting.
+    if ((await push.checkPermissions()).receive !== "granted") return;
     // What the OS holds, rather than anything remembered: the token can be
     // rotated by the platform between launches, and the row to delete is the
     // one this device is actually addressed by now.
@@ -172,7 +183,7 @@ export async function forgetToken(): Promise<void> {
       const done = (v: string | null) => { if (!settled) { settled = true; resolve(v); } };
       void push.addListener("registration", (t) => done(t.value));
       void push.addListener("registrationError", () => done(null));
-      setTimeout(() => done(null), 5_000);
+      setTimeout(() => done(null), 1_500);
       void push.register();
     });
 

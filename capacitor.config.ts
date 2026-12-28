@@ -33,9 +33,10 @@ const config: CapacitorConfig = {
   // EDGE TO EDGE. No contentInset: "always" inset the page and left a strip of
   // the WebView above and below it. Every screen pads itself instead, by --sat
   // and --sab (globals.css). The scroll view must stay enabled -- the document
-  // is what scrolls -- and Capacitor already turns its bounce off. A long press
-  // on a link opens no Safari preview.
-  ios: { allowsLinkPreview: false },
+  // is what scrolls -- and its bounce, which Capacitor turns off, is turned back
+  // on in ios/App/App/SceneDelegate.swift. A long press on a link opens no
+  // Safari preview.
+  ios: { scrollEnabled: true, allowsLinkPreview: false },
   android: { allowMixedContent: false },
   plugins: {
     // NativeShell hides it as soon as the first screen mounts; the duration is

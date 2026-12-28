@@ -8,8 +8,9 @@ import { isNative } from "./native";
  *
  * The app draws edge to edge -- there is no bar behind the clock -- so the
  * clock stands on the page itself. The default is dark, for the stone ground,
- * and most screens never call this. One that is dark or orange at the top (the
- * greeting, the operator's banner) says so for as long as it is mounted. The
+ * and most screens never call this. One that is dark at the top (the operator's
+ * banner) says so for as long as it is mounted; the orange greeting keeps the
+ * dark clock, which reads better on it. The
  * COLOUR at the edges is CSS, --page-ground in globals.css, because it has to
  * be right before any script has run.
  */

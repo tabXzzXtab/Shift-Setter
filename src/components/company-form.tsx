@@ -235,6 +235,8 @@ export function CompanyForm({
 
   return (
     <SoftScreen title={title} back={back} subtitle={subtitle}>
+      {/* One column with the app's 16px sides; every card and button is in it. */}
+      <div className="flex flex-col gap-[14px] px-4 pt-[2px]">
       {!setup && error && <SoftNotice tone="stop">{error}</SoftNotice>}
 
       {/* The database decides this, not the screen -- an arbetsledare reaching
@@ -252,18 +254,19 @@ export function CompanyForm({
         </SoftNotice>
       )}
 
+      <div className="pt-[8px]">
       <SectionLabel>Logotyp</SectionLabel>
       <Card>
         <div className="flex items-center gap-4">
           <div
             data-logo-slot={row?.logo_path ? "image" : "name"}
-            className="flex h-[72px] w-[120px] shrink-0 items-center justify-center overflow-hidden rounded-[10px]"
+            className="flex h-[72px] w-[120px] shrink-0 items-center justify-center rounded-[10px] p-[6px]"
             style={{ background: C.panel2 }}
           >
             {logoUrl
               /* eslint-disable-next-line @next/next/no-img-element */
               ? <img src={logoUrl} alt="Företagets logotyp"
-                     className="max-h-full max-w-full object-contain" />
+                     className="block h-full w-full object-contain" />
               : <span className="px-2 text-center text-[13px] font-bold" style={{ color: C.text2 }}>
                   {companyName}
                 </span>}
@@ -297,9 +300,11 @@ export function CompanyForm({
           </div>
         )}
       </Card>
+      </div>
 
+      <div className="pt-[8px]">
       <SectionLabel>Uppgifter på arbetsdagboken</SectionLabel>
-      <Card>
+      <Card className="space-y-[14px]">
         <SoftField label="Adress" help="Postadressen som trycks i dokumentets fot.">
           <SoftInput
             value={form.address} disabled={!isAdmin || busy}
@@ -319,11 +324,13 @@ export function CompanyForm({
           />
         </SoftField>
       </Card>
+      </div>
 
       {/* Below the three the document demands, because these two may be blank
           and the ones above may not. The grouping is the rule, visible. */}
+      <div className="pt-[8px]">
       <SectionLabel>Frivilligt</SectionLabel>
-      <Card>
+      <Card className="space-y-[14px]">
         <SoftField label="Bankgiro">
           <SoftInput
             value={form.bankgiro} disabled={!isAdmin || busy}
@@ -349,9 +356,10 @@ export function CompanyForm({
           />
         </div>
       </Card>
+      </div>
 
       {isAdmin && (
-        <div className="pt-1">
+        <div className="pt-[8px]">
           {/* Setup answers here, by the thumb: what is missing, or what failed. */}
           {setup && tried && missing.length > 0 && (
             <div className="pb-[14px]">
@@ -364,6 +372,8 @@ export function CompanyForm({
           </PrimaryButton>
         </div>
       )}
+
+      </div>
 
       <SoftToast message={note} onDone={() => setNote(null)} />
     </SoftScreen>

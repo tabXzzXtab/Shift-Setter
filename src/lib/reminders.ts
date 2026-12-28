@@ -65,9 +65,10 @@ export function notificationId(eventId: string): number {
 
 const KIND = "arende";
 
+/** Inside an object, never bare: see the note on plugin() in push.ts. */
 async function plugin() {
   const { LocalNotifications } = await import("@capacitor/local-notifications");
-  return LocalNotifications;
+  return { ln: LocalNotifications };
 }
 
 export type ScheduleResult = "scheduled" | "none" | "past" | "denied" | "web";
@@ -82,7 +83,7 @@ export type ScheduleResult = "scheduled" | "none" | "past" | "denied" | "web";
 export async function scheduleReminder(e: Reminded, ask: boolean): Promise<ScheduleResult> {
   if (!isNative()) return "web";
   try {
-    const ln = await plugin();
+    const { ln } = await plugin();
     const id = notificationId(e.id);
     await ln.cancel({ notifications: [{ id }] });
 
@@ -118,7 +119,7 @@ export async function scheduleReminder(e: Reminded, ask: boolean): Promise<Sched
 export async function cancelReminder(eventId: string): Promise<void> {
   if (!isNative()) return;
   try {
-    const ln = await plugin();
+    const { ln } = await plugin();
     await ln.cancel({ notifications: [{ id: notificationId(eventId) }] });
   } catch {
     // Nothing to cancel, or no plugin: either way nothing will fire.
@@ -134,7 +135,7 @@ export async function cancelReminder(eventId: string): Promise<void> {
 export async function syncReminders(ownerId: string): Promise<void> {
   if (!isNative()) return;
   try {
-    const ln = await plugin();
+    const { ln } = await plugin();
     if ((await ln.checkPermissions()).display !== "granted") return;
 
     const { data, error } = await getSupabase()

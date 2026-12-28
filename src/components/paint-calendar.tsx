@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { useRef, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { MonthCard, monthShape } from "./soft";
 
 export type CellLook = {
@@ -11,8 +11,11 @@ export type CellLook = {
   style?: CSSProperties;
 };
 
+/** Further than this and it was not a tap, in px. */
+const TAP_SLOP = 10;
+
 /**
- * A month grid you paint by dragging.
+ * A month grid you paint by dragging -- or, with `tapOnly`, by tapping.
  *
  * The worker's förval calendar and the leader's day picker are the same
  * interaction, so they are the same component: drag across days to mark them,
@@ -42,6 +45,7 @@ export function PaintCalendar({
   onPaint,
   onPaintEnd,
   cellContent,
+  tapOnly = false,
 }: {
   month: string;                       // YYYY-MM
   onMonthChange: (month: string) => void;
@@ -49,7 +53,14 @@ export function PaintCalendar({
   onPaint: (date: string) => void;
   onPaintEnd?: () => void;
   cellContent?: (date: string, day: number) => ReactNode;
+  /**
+   * One tap, one day, and the page scrolls through the grid. For a calendar in
+   * the middle of a long page (Skiftfabrik), where every scroll starts on it:
+   * dragging there marked every day the finger passed.
+   */
+  tapOnly?: boolean;
 }) {
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
   const painting = useRef(false);
   const swept = useRef<Set<string>>(new Set());
   const gridRef = useRef<HTMLDivElement>(null);
@@ -71,13 +82,23 @@ export function PaintCalendar({
     onPaintEnd?.();
   };
 
-  /** The grid, with the gesture on it. Both looks share every handler. */
-  const grid = (
-    <div
-      ref={gridRef}
-      data-calendar-grid
-      className="grid touch-none select-none grid-cols-7 gap-[2px]"
-      onPointerDown={(e) => {
+  // The browser's own click: it sends none after a scroll, nor for the touch
+  // that stops one. The distance is for a mouse, whose drag still ends in one.
+  const tap = {
+    onPointerDown: (e: PointerEvent) => { pressedAt.current = { x: e.clientX, y: e.clientY }; },
+    onClick: (e: MouseEvent) => {
+      const from = pressedAt.current;
+      pressedAt.current = null;
+      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > TAP_SLOP) return;
+      const d = (e.target as Element).closest<HTMLElement>("[data-date]")?.dataset.date;
+      if (!d) return;
+      onPaint(d);
+      onPaintEnd?.();
+    },
+  };
+
+  const paint = {
+      onPointerDown: (e: PointerEvent) => {
         const d = dateUnder(e.clientX, e.clientY);
         if (!d) return;
         painting.current = true;
@@ -85,14 +106,23 @@ export function PaintCalendar({
         // Keeps the gesture ours even if the finger leaves the grid.
         gridRef.current?.setPointerCapture(e.pointerId);
         sweep(d);                       // a tap is a one-cell drag
-      }}
-      onPointerMove={(e) => {
+      },
+      onPointerMove: (e: PointerEvent) => {
         if (!painting.current) return;
         const d = dateUnder(e.clientX, e.clientY);
         if (d) sweep(d);
-      }}
-      onPointerUp={end}
-      onPointerCancel={end}
+      },
+      onPointerUp: end,
+      onPointerCancel: end,
+  };
+
+  /** The grid, with the gesture on it. */
+  const grid = (
+    <div
+      ref={gridRef}
+      data-calendar-grid
+      className={`grid select-none grid-cols-7 gap-[2px] ${tapOnly ? "touch-manipulation" : "touch-none"}`}
+      {...(tapOnly ? tap : paint)}
     >
       {Array.from({ length: leadingBlanks }, (_, i) => (
         <span key={`b${i}`} className="h-11" />

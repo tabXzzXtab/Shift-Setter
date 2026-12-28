@@ -38,10 +38,13 @@ html {
 :root:has([data-page-ground="accent"]) { --page-ground: #e87a46; }
 html[data-agerar] { --page-top: 0px; }
 
-html, body {
-  background: var(--page-ground);
-  overscroll-behavior: none;
-}
+/* THE PAGE BOUNCES (owner, 2026-12-28): the phone's own rubber band at both
+   ends, which the shell switches back on (ios/App/App/SceneDelegate.swift).
+   What it uncovers is html's background, so that is the screen's own colour. */
+html, body { background: var(--page-ground); }
+/* Not behind something that covers the page, and not during the tour, whose
+   rings are drawn where the page stands. */
+html:has([aria-modal="true"], [data-tour-ui]) { overscroll-behavior: none; }
 /* pageTop() in screen-edge.ts reads this back as px. */
 html { scroll-padding-top: var(--page-top); }
 @media print { html, body { background: #fff; } }
@@ -57,11 +60,25 @@ html { scroll-padding-top: var(--page-top); }
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 35;
-  height: calc(var(--sat) * 1.2);
+  height: var(--sat);
   pointer-events: none;
   background: var(--page-ground);
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.96) 0%, rgba(0,0,0,.85) 50%, rgba(0,0,0,.45) 78%, transparent 100%);
-  mask-image: linear-gradient(to bottom, rgba(0,0,0,.96) 0%, rgba(0,0,0,.85) 50%, rgba(0,0,0,.45) 78%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 78%, transparent);
+  mask-image: linear-gradient(to bottom, black 78%, transparent);
+}
+/* SOLID BEHIND THE CLOCK, AND THE FADE BELOW IT. At 85% a chip or a line of
+   form text still showed as a pale shape behind the clock. The extra length is
+   nothing where there is no safe area; a page with its own bar has that bar's
+   fade instead. */
+.status-fade[data-scrolled] {
+  height: calc(var(--sat) + min(var(--sat), 28px));
+  -webkit-mask-image: linear-gradient(to bottom, black calc(var(--sat) * .85), transparent);
+  mask-image: linear-gradient(to bottom, black calc(var(--sat) * .85), transparent);
+}
+html:has(.app-topbar) .status-fade[data-scrolled] {
+  height: var(--sat);
+  -webkit-mask-image: linear-gradient(to bottom, black 78%, transparent);
+  mask-image: linear-gradient(to bottom, black 78%, transparent);
 }
 
 /*
@@ -76,8 +93,8 @@ html { scroll-padding-top: var(--page-top); }
   z-index: -1;
   pointer-events: none;
   background: var(--page-ground);
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.97) 0%, rgba(0,0,0,.94) 62%, rgba(0,0,0,.78) 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, rgba(0,0,0,.97) 0%, rgba(0,0,0,.94) 62%, rgba(0,0,0,.78) 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 40%, rgba(0,0,0,.94) 62%, rgba(0,0,0,.78) 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 40%, rgba(0,0,0,.94) 62%, rgba(0,0,0,.78) 80%, transparent 100%);
 }
 /* A bar that starts further down the page sticks BELOW the clock, and its fade
    reaches up behind the clock only once it is there -- before that it would

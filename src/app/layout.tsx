@@ -8,6 +8,8 @@ import { TourProvider } from "@/components/tour/tour-provider";
 import { AnalyticsTracker } from "@/components/analytics-tracker";
 import { RouteGuard } from "@/components/route-guard";
 import { NativeShell } from "@/components/native-shell";
+import { StatusFade } from "@/components/status-fade";
+import { FlashToast } from "@/components/flash-toast";
 import "./globals.css";
 
 /**
@@ -83,9 +85,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="text-black antialiased">
         <AuthProvider>
           <NativeShell />
-          {/* What scrolls up under the clock fades out there. No height at all
-              where there is no safe area, so the website draws nothing. */}
-          <div aria-hidden data-status-fade className="status-fade no-print" />
+          <StatusFade />
+          <FlashToast />
           {/* The banner is here rather than on each screen because "every
               screen" is what it has to mean: an operator inside a client's
               tenancy must be able to leave from wherever they got to, and a

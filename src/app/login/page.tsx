@@ -4,7 +4,6 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { loginFel } from "@/lib/login-fel";
-import { useLightClock } from "@/lib/screen-edge";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
 import {
@@ -202,8 +201,8 @@ function skipWelcome(): boolean {
  * would have raised.
  */
 function Welcome({ onLogin }: { onLogin: () => void }) {
-  // Orange to every edge, with a light clock on it (owner, 2026-12-28).
-  useLightClock();
+  // Orange to every edge (globals.css). The clock stays dark: 6.1:1 on it,
+  // against 2.9:1 for a light one (owner, 2026-12-28).
   return (
     <main
       data-soft-screen="Välkommen"

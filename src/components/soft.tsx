@@ -1175,20 +1175,27 @@ export function SoftNotice({
  */
 export function SignOut({ quiet = false }: { quiet?: boolean } = {}) {
   const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
   return (
     <button
       type="button"
+      disabled={leaving}
       onClick={async () => {
+        setLeaving(true);
         const { getSupabase } = await import("@/lib/supabase/client");
         // BEFORE the session goes. forget_push_token() deletes the caller's
         // own row, so once signOut() has run there is no auth.uid() left to
         // scope the delete to and the handset would keep its registration.
         // A no-op in a browser, and it never throws -- a sign-out that failed
         // because a token could not be filed away would strand somebody
-        // signed in.
+        // signed in. NEVER WAITED ON FOR LONG either, for the same reason: it
+        // once never came back at all.
         const { forgetToken } = await import("@/lib/push");
-        await forgetToken();
-        await getSupabase().auth.signOut();
+        await Promise.race([forgetToken(), new Promise((r) => setTimeout(r, 3000))]);
+        // No network, or a server that says no: the session on THIS device goes
+        // all the same.
+        const { error } = await getSupabase().auth.signOut().catch((e: unknown) => ({ error: e }));
+        if (error) await getSupabase().auth.signOut({ scope: "local" }).catch(() => {});
         router.replace("/login");
       }}
       className={
@@ -1202,7 +1209,7 @@ export function SignOut({ quiet = false }: { quiet?: boolean } = {}) {
           : { letterSpacing: "-.2px", background: C.surface, color: C.stopInk, boxShadow: SHADOW.group }
       }
     >
-      Logga ut
+      {leaving ? "Loggar ut…" : "Logga ut"}
     </button>
   );
 }

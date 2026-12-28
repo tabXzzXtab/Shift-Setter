@@ -99,7 +99,8 @@ export function AgerarBanner() {
   return (
     <div
       data-agerar-banner={acting.name}
-      className="sticky top-0 z-50 flex items-center justify-between gap-3 px-4 pb-[10px] pt-[calc(10px+var(--sat))]"
+      // before: the same dark above it, for the page's bounce to uncover.
+      className="sticky top-0 z-50 before:absolute before:inset-x-0 before:bottom-full before:h-screen before:bg-[inherit] before:content-[''] flex items-center justify-between gap-3 px-4 pb-[10px] pt-[calc(10px+var(--sat))]"
       style={{ background: C.ink, color: C.surface }}
     >
       <span className="min-w-0 text-[14px] font-semibold" style={{ letterSpacing: "-.1px" }}>

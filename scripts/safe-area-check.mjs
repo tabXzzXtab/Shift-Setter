@@ -3,6 +3,7 @@
  * Edge to edge, on every screen, in WebKit: nothing sits under the clock or the
  * home indicator, the page's colour reaches the edges, every overlay covers the
  * whole phone, and each tour step fits without scrolling and opens at its top.
+ * Scrolled, the strip the clock stands on is the page's colour and nothing else.
  *
  *   BASE_URL=http://localhost:4173 node scripts/safe-area-check.mjs
  *
@@ -100,6 +101,18 @@ const under = (page, zone) => page.evaluate((zone) => {
   return out.slice(0, 3);
 }, zone);
 
+/** How far the strip behind the clock is from the page's own colour, 0-255. */
+async function strip(page, phone) {
+  if (!phone.sat) return 0;
+  const ground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor.match(/\d+/g).map(Number));
+  // From 2 px in: Playwright's WebKit on Windows darkens the very first pixel, with no element there.
+  const { data, info } = await sharp(await page.screenshot({ clip: { x: 2, y: 2, width: phone.w - 2, height: Math.floor(phone.sat * 0.75) - 2 } }))
+    .raw().toBuffer({ resolveWithObject: true });
+  let far = 0;
+  for (let i = 0; i < data.length; i += info.channels) for (let c = 0; c < 3; c++) far = Math.max(far, Math.abs(data[i + c] - ground[c]));
+  return far;
+}
+
 async function screen(phone, role, route, state) {
   // One context per phone and role, so the bundle is fetched once.
   const key = `${phone.key} ${role}`;
@@ -118,18 +131,22 @@ async function screen(phone, role, route, state) {
       const main = document.querySelector("main,[data-screen]");
       const fade = document.querySelector("[data-status-fade]").getBoundingClientRect();
       return { html: bg(document.documentElement), body: bg(document.body), main: main && bg(main),
-        // Playwright on Windows has a WebKit without the property; a phone has it.
-        over: CSS.supports("overscroll-behavior", "none") ? getComputedStyle(document.documentElement).overscrollBehaviorY : "none", fadeTop: fade.top, fadeH: fade.height,
+        fadeTop: fade.top, fadeH: fade.height,
         sideways: document.documentElement.scrollWidth - innerWidth };
     });
     if (g.html !== g.body || (g.main && g.main !== g.body)) bad(where, `colours differ: ${JSON.stringify(g)}`);
-    if (g.over !== "none") bad(where, "overscroll is on");
     if (g.fadeTop !== 0 || (phone.sat === 0) !== (g.fadeH === 0)) bad(where, `fade ${g.fadeTop} ${g.fadeH}`);
     if (g.sideways > 0) bad(where, `scrolls sideways by ${g.sideways}`);
     await page.screenshot({ path: `${ART}/${name}-0.png` });
     await page.evaluate(() => scrollTo(0, 90));
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${ART}/${name}-1.png` });
+    for (const y of [90, 140, 220, 330]) {
+      await page.evaluate((y) => scrollTo(0, y), y);
+      await page.waitForTimeout(60);
+      const s = await strip(page, phone);
+      if (s > 4) { bad(where, `something shows behind the clock at ${y}: ${s}`); break; }
+    }
     // A list still filling in moves the end; ask again until it has settled.
     let b = [];
     for (let i = 0; i < 6; i++) {
@@ -239,6 +256,12 @@ async function extras(phone, state) {
     for (const n of ["29", "30"]) await page.getByRole("button", { name: new RegExp(`(^|\\D)${n}(\\D|$)`) }).first().click();
     await page.getByRole("button", { name: "5 st" }).click();
     await page.waitForTimeout(400);
+    for (let y = 60; y < 1400; y += 110) {
+      await page.evaluate((y) => scrollTo(0, y), y);
+      await page.waitForTimeout(60);
+      const s = await strip(page, phone);
+      if (s > 4) { bad(where, `Skiftfabrik: something shows behind the clock at ${y}: ${s}`); await page.screenshot({ path: `${ART}/${phone.key}-x-strip.png` }); break; }
+    }
     await page.evaluate(() => scrollTo(0, 1400));
     await page.locator('[data-floating-date="shown"]').waitFor({ timeout: 5000 });
     await page.waitForTimeout(500);

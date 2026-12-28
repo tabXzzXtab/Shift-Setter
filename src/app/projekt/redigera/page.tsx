@@ -7,11 +7,12 @@ import { useAccount } from "@/lib/account";
 import { AddressField } from "@/components/address-field";
 import {
   C, Card, DangerButton, PrimaryButton, SecondaryButton, SoftField, SoftInput,
-  SoftDialog, SoftNotice, SoftScreen, SoftToast,
+  SoftDialog, SoftNotice, SoftScreen,
 } from "@/components/soft";
 import { CardTitle } from "@/components/card-title";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
+import { cameFromInside, flash } from "@/lib/flash";
 
 /**
  * Redigera projekt -- the edit page Alla Projekt sends you to.
@@ -100,7 +101,6 @@ function RedigeraProjekt({ id }: { id: string | null }) {
   const [project, setProject] = useState<Project | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   /** What the press would cancel, read when the popup opens. */
@@ -148,7 +148,6 @@ function RedigeraProjekt({ id }: { id: string | null }) {
     if (!project) return;
     setSaving(true);
     setError(null);
-    setSaved(false);
 
     const { error: uErr } = await getSupabase()
       .from("project")
@@ -164,9 +163,17 @@ function RedigeraProjekt({ id }: { id: string | null }) {
       })
       .eq("id", project.id);
 
-    if (uErr) setError(fel(uErr, "Ändringarna kunde inte sparas. Kontrollera fälten, eller kontakta administratören."));
-    else setSaved(true);
-    setSaving(false);
+    if (uErr) {
+      setError(fel(uErr, "Ändringarna kunde inte sparas. Kontrollera fälten, eller kontakta administratören."));
+      setSaving(false);
+      return;
+    }
+    // SAVED IS DONE: back to where the edit was opened from, and the toast
+    // shows there. On a direct link there is no such page, and the project's
+    // own -- its passes -- is where to go.
+    flash("Ändringarna är sparade.");
+    if (cameFromInside()) router.back();
+    else router.replace(`/pass?projekt=${project.id}`);
   }
 
   async function openConfirm() {
@@ -227,7 +234,6 @@ function RedigeraProjekt({ id }: { id: string | null }) {
           required
           value={project[key] ?? ""}
           onChange={(v) => {
-            setSaved(false);
             setProject({ ...project, [key]: v });
           }}
         />
@@ -241,7 +247,6 @@ function RedigeraProjekt({ id }: { id: string | null }) {
           required={key !== "services"}
           autoComplete="off"
           onChange={(e) => {
-            setSaved(false);
             setProject({ ...project, [key]: e.target.value });
           }}
         />
@@ -260,7 +265,6 @@ function RedigeraProjekt({ id }: { id: string | null }) {
           <SoftNotice tone="stop">{error}</SoftNotice>
         </div>
       )}
-      <SoftToast message={saved && !error ? "Ändringarna är sparade." : null} onDone={() => setSaved(false)} />
 
       <form onSubmit={onSave}>
         <div className="px-4 pt-[2px]">
