@@ -1,14 +1,13 @@
 /**
- * The hours a shift is created with, by default.
+ * An auto-assigned arbetsledare's hours on Bekräfta, before anybody touched them.
  *
  *   (end - start) - 30 minutes
  *
  * This is a PREFILL, not a derivation. Invariant 1 says nothing derives hours
- * from the span, and that still holds: this number is put in front of a human
- * who must accept or correct it, it stops following the span the moment they
- * type their own figure, and nothing ever recomputes it afterwards. The spec
- * already draws that line for an auto-assigned leader's prefilled hours; this
- * is the same line at creation.
+ * from the span, and for hours somebody is PAID that still holds: this number
+ * is put in front of a human who must accept or correct it, and nothing
+ * recomputes it afterwards. A pass's PLANNED hours are another matter, and
+ * follow its times: passHours() below (owner, 2026-12-28).
  *
  * AN AUTO-ASSIGNED ARBETSLEDARE GETS THE SAME (owner, 2026-10-06). Their
  * prefill on Bekräfta is the workers' envelope minus the same half hour --
@@ -22,6 +21,17 @@
  */
 export function defaultHours(start: string, end: string, lunchMin = 30): string {
   return format(minutesBetween(start, end) - lunchMin);
+}
+
+/**
+ * A pass's planned hours: start to end less the break, "7,67". The same sum as
+ * app.pass_hours() in the database, which has the last word; this is so the
+ * field shows it before it is saved. A pass no longer than its break ended
+ * before the break was taken.
+ */
+export function passHours(start: string, end: string, breakMin: number): string {
+  const span = minutesBetween(start, end);
+  return format(span > breakMin ? span - breakMin : span);
 }
 
 function minutesBetween(start: string, end: string): number {

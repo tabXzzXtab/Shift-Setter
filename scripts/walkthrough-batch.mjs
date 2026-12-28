@@ -362,8 +362,13 @@ try {
   await mustSee(page, "07:00–16:00", "the day view shows no 07:00 pass to edit");
 
   await page.getByRole("button", { name: "Ändra detta pass" }).first().click();
-  await page.locator('input[type="time"]').first().fill("05:30");
-  await page.getByLabel("Timmar", { exact: true }).fill("3,25");
+  await page.locator("input[data-time]").first().fill("05:30");
+  await page.keyboard.press("Escape");
+  // 05:30-16:00 less half an hour, before anybody types: the hours follow.
+  const planned = page.locator("[data-hours-field] input");
+  if ((await planned.inputValue()) !== "10") throw new Error(`the hours did not follow the new start: ${await planned.inputValue()}`);
+  await planned.fill("3,25");
+  await mustSee(page, "Manuellt värde", "a typed figure is not marked as manual");
   await page.getByRole("button", { name: "Spara" }).click();
   await mustSee(page, "Övriga pass är orörda", "the edit did not save");
   await mustSee(page, "05:30", "the edited instance did not change");

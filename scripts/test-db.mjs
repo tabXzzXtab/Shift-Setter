@@ -468,6 +468,26 @@ const CONTROLS = [
              "  order by"),
    "SNABB.admin_may_create"],
 
+  // ---- planned hours follow the times (20261228180000) -------------------
+  ["planned hours follow the times",
+   // The sum taken out of the trigger: the bug as it was found, 13,25 h on
+   // a pass that ends at 15:10.
+   perturbIn("app.tg_pass_derive_hours()",
+             "  -- A FIGURE WITHOUT A BREAK",
+             "  if tg_op = 'UPDATE' then return new; end if;\n  -- A FIGURE WITHOUT A BREAK"),
+   "HOURS.follow_an_edited_end"],
+
+  ["a pass closed early brings its hours with it",
+   // Only close_pass exempted, by the seconds nothing else stores.
+   perturbIn("app.tg_pass_derive_hours()",
+             "  -- A FIGURE WITHOUT A BREAK",
+             "  if tg_op = 'UPDATE' and extract(second from new.end_time) <> 0 then return new; end if;\n  -- A FIGURE WITHOUT A BREAK"),
+   "HOURS.follow_a_pass_closed_early"],
+
+  ["a manual figure is left alone",
+   perturbIn("app.tg_pass_derive_hours()", "  if new.hours_manual then", "  if new.hours_manual and tg_op = 'INSERT' then"),
+   "HOURS.a_manual_figure_stays"],
+
   ["an arbetsledare's own day is not a clash",
    // The source filter removed from the clash check. A leader's ledare row is
    // exempt from invariant 2, so a Snabb Pass on a leader must still go in.

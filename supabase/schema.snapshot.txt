@@ -155,6 +155,7 @@ column open_pass.slots_open bigint
 column open_pass.start_time time without time zone
 column open_pass.work_date date
 column pass.batch_id uuid
+column pass.break_minutes smallint NOT NULL
 column pass.created_at timestamp with time zone NOT NULL DEFAULT now()
 column pass.created_by uuid NOT NULL
 column pass.deleted_at timestamp with time zone
@@ -162,6 +163,7 @@ column pass.deleted_by uuid
 column pass.end_time time without time zone NOT NULL
 column pass.end_time_original time without time zone NOT NULL
 column pass.headcount smallint NOT NULL
+column pass.hours_manual boolean NOT NULL DEFAULT false
 column pass.id uuid NOT NULL DEFAULT gen_random_uuid()
 column pass.planned_hours numeric(4,2) NOT NULL
 column pass.project_id uuid NOT NULL
@@ -383,6 +385,7 @@ constr notification FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CA
 constr notification FOREIGN KEY (account_id, tenant_id) REFERENCES account(id, tenant_id) DEFERRABLE
 constr notification FOREIGN KEY (tenant_id) REFERENCES tenant(id)
 constr notification PRIMARY KEY (id)
+constr pass CHECK (((break_minutes >= 0) AND (break_minutes <= 720)))
 constr pass CHECK (((headcount >= 1) AND (headcount <= 99)))
 constr pass CHECK (((planned_hours > (0)::numeric) AND (planned_hours <= (24)::numeric)))
 constr pass FOREIGN KEY (batch_id) REFERENCES pass_batch(id) ON DELETE SET NULL
@@ -730,6 +733,7 @@ trig   notify_day_awaiting_review on project_day -> tg_notify_day_awaiting_revie
 trig   notify_day_rejected on day_review -> tg_notify_day_rejected enabled=O
 trig   notify_shift_offered on tilldelning -> tg_notify_shift_offered enabled=O
 trig   pass_delete_guard on pass -> tg_pass_delete_guard enabled=O
+trig   pass_derive_hours on pass -> tg_pass_derive_hours enabled=O
 trig   pass_edit_guard on pass -> tg_pass_edit_guard enabled=O
 trig   pass_on_closed_day on pass -> tg_pass_on_closed_day enabled=O
 trig   pass_original_times on pass -> tg_pass_original_times enabled=O
@@ -772,6 +776,8 @@ func   app.leads_project(p_project uuid) md5=f1d9360a0c4753413b5ac7fa20a587db
 func   app.lunch_seconds(p_tilldelning uuid, p_until timestamp with time zone) md5=42b8b776a7aff78a8c2c002901812f33
 func   app.owns_personal_event(p_event uuid) md5=53a2a7184e8ff014bc28b9ddef92da47
 func   app.pass_end_at(p_date date, p_start time without time zone, p_end time without time zone) md5=5cbed15c09406f178bd3175eac1980f4
+func   app.pass_hours(p_start time without time zone, p_end time without time zone, p_break integer) md5=355a240e83a836c1f53d0af0810d32d9
+func   app.pass_span_minutes(p_start time without time zone, p_end time without time zone) md5=198facb43c9300b043c8555fbf71407c
 func   app.pass_start_at(p_date date, p_start time without time zone) md5=9fa0f40882eca98efe820667c724d176
 func   app.path_account_in_my_tenant(p_folder text) md5=0d9069d63e433d89bf81e0ed0af3d55c
 func   app.require_super_admin() md5=e00d806a6aba2a1adabbe654677313b4
@@ -799,6 +805,7 @@ func   app.tg_notify_day_awaiting_review() md5=2f14bb58aef2d4f0ff76c2e8b72c43ab
 func   app.tg_notify_day_rejected() md5=a81a4e05ff04ea1cc09e93e5006e0e84
 func   app.tg_notify_shift_offered() md5=95e0e4d529b8c65dbc6e551b962c71b9
 func   app.tg_pass_delete_guard() md5=91f1c76f9afd189463ca8c9f26b04390
+func   app.tg_pass_derive_hours() md5=288a7480436743e83232a145f1f9203c
 func   app.tg_pass_edit_guard() md5=dda07b7abfaa8f7eb519081febb29535
 func   app.tg_pass_on_closed_day() md5=9fc1cf5400120c2c8d4113e760942d9f
 func   app.tg_pass_original_times() md5=ccba0ae23db959258ca76544abd62379
@@ -1354,6 +1361,8 @@ funcdef app.leads_project(p_project uuid) security=definer volatile=stable confi
 funcdef app.lunch_seconds(p_tilldelning uuid, p_until timestamp with time zone) security=definer volatile=stable config=search_path="" returns=numeric md5=3f469c4dbc3bdc8619176870d3cb547c
 funcdef app.owns_personal_event(p_event uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=fdc76986eacf825a24858f73629d117c
 funcdef app.pass_end_at(p_date date, p_start time without time zone, p_end time without time zone) security=invoker volatile=stable config=search_path="" returns=timestamp with time zone md5=5792689ae892924bf79a0078b34ce998
+funcdef app.pass_hours(p_start time without time zone, p_end time without time zone, p_break integer) security=invoker volatile=immutable config=search_path="" returns=numeric md5=a3feaf6006670cf3d81c0a7190ab54a2
+funcdef app.pass_span_minutes(p_start time without time zone, p_end time without time zone) security=invoker volatile=immutable config=search_path="" returns=integer md5=1a041e57893e6d7cf98930520bf76fe1
 funcdef app.pass_start_at(p_date date, p_start time without time zone) security=invoker volatile=stable config=search_path="" returns=timestamp with time zone md5=39e2204d119f5e9073b917d3f247bc9f
 funcdef app.path_account_in_my_tenant(p_folder text) security=definer volatile=stable config=search_path="" returns=boolean md5=85f6d893519ec4c651d53eae986cf5e8
 funcdef app.require_super_admin() security=definer volatile=stable config=search_path="" returns=void md5=7ae8893fc1536e989a9f235e495e9960
@@ -1381,6 +1390,7 @@ funcdef app.tg_notify_day_awaiting_review() security=definer volatile=volatile c
 funcdef app.tg_notify_day_rejected() security=definer volatile=volatile config=search_path="" returns=trigger md5=88257841c309459fb8da8677d40b0939
 funcdef app.tg_notify_shift_offered() security=definer volatile=volatile config=search_path="" returns=trigger md5=ac17eafd2d93f3e18ca0eb2dca0c353f
 funcdef app.tg_pass_delete_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=3df9ba54c1ac648c41176432d0d9407d
+funcdef app.tg_pass_derive_hours() security=invoker volatile=volatile config=search_path="" returns=trigger md5=983e2de100cd6bd4747048009d714fc2
 funcdef app.tg_pass_edit_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=9aedd9c59e2f2e296b0ce2afc03dd2d9
 funcdef app.tg_pass_on_closed_day() security=definer volatile=volatile config=search_path="" returns=trigger md5=5d7e94ce903d8d96c488389a59d5b96e
 funcdef app.tg_pass_original_times() security=invoker volatile=volatile config=search_path="" returns=trigger md5=cc429cba4e92c75cd2b6381cabf59fd2
@@ -1652,6 +1662,8 @@ grantfn app.leads_project(p_project uuid) EXECUTE=authenticated
 grantfn app.lunch_seconds(p_tilldelning uuid, p_until timestamp with time zone) EXECUTE=PUBLIC,authenticated
 grantfn app.owns_personal_event(p_event uuid) EXECUTE=PUBLIC,authenticated
 grantfn app.pass_end_at(p_date date, p_start time without time zone, p_end time without time zone) EXECUTE=authenticated
+grantfn app.pass_hours(p_start time without time zone, p_end time without time zone, p_break integer) EXECUTE=PUBLIC,authenticated
+grantfn app.pass_span_minutes(p_start time without time zone, p_end time without time zone) EXECUTE=PUBLIC,authenticated
 grantfn app.pass_start_at(p_date date, p_start time without time zone) EXECUTE=authenticated
 grantfn app.path_account_in_my_tenant(p_folder text) EXECUTE=authenticated
 grantfn app.require_super_admin() EXECUTE=authenticated
@@ -1679,6 +1691,7 @@ grantfn app.tg_notify_day_awaiting_review() EXECUTE=PUBLIC
 grantfn app.tg_notify_day_rejected() EXECUTE=(none)
 grantfn app.tg_notify_shift_offered() EXECUTE=(none)
 grantfn app.tg_pass_delete_guard() EXECUTE=authenticated
+grantfn app.tg_pass_derive_hours() EXECUTE=PUBLIC,authenticated
 grantfn app.tg_pass_edit_guard() EXECUTE=PUBLIC,authenticated
 grantfn app.tg_pass_on_closed_day() EXECUTE=PUBLIC
 grantfn app.tg_pass_original_times() EXECUTE=PUBLIC,authenticated

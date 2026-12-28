@@ -4041,6 +4041,118 @@ reset role;
 
 
 -- ============================================================================
+-- PLANERADE TIMMAR -- they follow the times, unless somebody chose a figure
+--
+-- 07:00-15:10 stood with 13,25 h (owner, 2026-12-28): the pass had been closed
+-- early, and only its end moved. Every expected figure below is worked out by
+-- hand from the times beside it.
+-- ============================================================================
+
+-- 13.25 is 07:00-20:45 less 30 min, and that is all this caller says: it knows
+-- nothing of a break, like create_snabb_pass and every app already installed.
+insert into public.pass (id, project_id, work_date, start_time, end_time,
+                         planned_hours, headcount, created_by)
+values ('cccccccc-0000-0000-0000-000000000060',
+        '11111111-aaaa-0000-0000-0000000000c1', app.stockholm_today() + 40,
+        '07:00', '20:45', 13.25, 1, (select v from fx where k = 'leaderA')),
+       -- 5 h across 07:00-16:00 is no break anybody takes: a chosen figure.
+       ('cccccccc-0000-0000-0000-000000000061',
+        '11111111-aaaa-0000-0000-0000000000c1', app.stockholm_today() + 41,
+        '07:00', '16:00', 5.00, 1, (select v from fx where k = 'leaderA'));
+-- Running now, with a break stated, to be closed.
+insert into public.pass (id, project_id, work_date, start_time, end_time,
+                         planned_hours, break_minutes, headcount, created_by)
+values ('cccccccc-0000-0000-0000-000000000062',
+        '11111111-aaaa-0000-0000-0000000000c1', app.stockholm_today(),
+        '00:00', '23:59', 1.00, 30, 1, (select v from fx where k = 'leaderA'));
+
+select pg_temp.ok(
+  (select break_minutes = 30 and not hours_manual and planned_hours = 13.25
+   from public.pass where id = 'cccccccc-0000-0000-0000-000000000060'),
+  'HOURS.a_break_is_read_off_the_figure',
+  '13.25 h across 13 h 45 min is a half-hour break');
+
+select pg_temp.ok(
+  (select hours_manual and planned_hours = 5.00
+   from public.pass where id = 'cccccccc-0000-0000-0000-000000000061'),
+  'HOURS.a_figure_no_break_explains_is_manual',
+  'four hours off a nine-hour span was typed, and the screen must say so');
+
+select pg_temp.ok(
+  (select planned_hours = 23.48 from public.pass
+   where id = 'cccccccc-0000-0000-0000-000000000062'),
+  'HOURS.a_stated_break_decides_the_figure',
+  '1439 minutes less 30 is 23.48 h, whatever figure came along');
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+
+-- What an app installed before this sends: new times, the old figure.
+update public.pass set end_time = '15:10', planned_hours = 13.25
+where id = 'cccccccc-0000-0000-0000-000000000060';
+select pg_temp.ok(
+  (select planned_hours = 7.67 from public.pass
+   where id = 'cccccccc-0000-0000-0000-000000000060'),
+  'HOURS.follow_an_edited_end',
+  '07:00-15:10 less 30 min is 7 h 40 min');
+
+update public.pass set break_minutes = 0
+where id = 'cccccccc-0000-0000-0000-000000000060';
+select pg_temp.ok(
+  (select planned_hours = 8.17 from public.pass
+   where id = 'cccccccc-0000-0000-0000-000000000060'),
+  'HOURS.follow_the_break',
+  '07:00-15:10 with no break is 8 h 10 min');
+
+-- A break longer than an hour, sent back with the figure it comes to.
+update public.pass set break_minutes = 90
+where id = 'cccccccc-0000-0000-0000-000000000060';
+update public.pass set end_time = '16:00', planned_hours = 7.50
+where id = 'cccccccc-0000-0000-0000-000000000060';
+select pg_temp.ok(
+  (select planned_hours = 7.50 and break_minutes = 90 and not hours_manual
+   from public.pass where id = 'cccccccc-0000-0000-0000-000000000060'),
+  'HOURS.a_long_break_is_not_a_manual_figure',
+  'nine hours less ninety minutes is 7.5');
+
+-- 22:00-06:00 less 90 min.
+update public.pass set start_time = '22:00', end_time = '06:00'
+where id = 'cccccccc-0000-0000-0000-000000000060';
+select pg_temp.ok(
+  (select planned_hours = 6.50 from public.pass
+   where id = 'cccccccc-0000-0000-0000-000000000060'),
+  'HOURS.follow_across_midnight', 'a night shift is eight hours, not minus sixteen');
+
+-- Chosen, and left alone when the times move.
+update public.pass set end_time = '15:10'
+where id = 'cccccccc-0000-0000-0000-000000000061';
+select pg_temp.ok(
+  (select planned_hours = 5.00 and hours_manual from public.pass
+   where id = 'cccccccc-0000-0000-0000-000000000061'),
+  'HOURS.a_manual_figure_stays',
+  'the admin chose it, so the times do not take it back');
+
+update public.pass set hours_manual = false, break_minutes = 45
+where id = 'cccccccc-0000-0000-0000-000000000061';
+select pg_temp.ok(
+  (select planned_hours = 7.42 from public.pass
+   where id = 'cccccccc-0000-0000-0000-000000000061'),
+  'HOURS.follow_again_when_asked_to', '490 minutes less 45 is 7.42 h');
+
+-- THE BUG ITSELF. The end is the moment this runs, so the expected figure is
+-- read off the stored end as the screen shows it, to the minute.
+select public.close_pass('cccccccc-0000-0000-0000-000000000062', 4.00);
+reset role;
+select pg_temp.ok(
+  (select p.planned_hours = round((case when m.n > 30 then m.n - 30 else greatest(m.n, 1) end) / 60.0, 2)
+   from public.pass p,
+        lateral (select (extract(hour from p.end_time) * 60 + extract(minute from p.end_time))::int as n) m
+   where p.id = 'cccccccc-0000-0000-0000-000000000062'),
+  'HOURS.follow_a_pass_closed_early',
+  'closing moves the end, and the plan comes with it');
+
+
+-- ============================================================================
 -- PERSONLIG KALENDER -- a private diary that shares a screen and nothing else
 --
 -- Driven as the real roles, never as the owner: half of this rule is a WITH

@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import {
   C, Card, ChoiceList, DangerButton, EmptyState, SecondaryButton, SHADOW, SoftDialog,
-  SoftField, SoftInput, SoftNotice, Tag,
+  SoftNotice, Tag,
 } from "@/components/soft";
 import { BytArbetsledare, replacementOptions, type Options } from "./byt-arbetsledare";
 import { BytaPlats, swapPartners, type SwapOptions } from "./byta-plats";
+import { HoursField, withTimes, type PlannedHours } from "./hours-field";
+import { TimeField } from "./time-wheel";
 import { getSupabase } from "@/lib/supabase/client";
+import { DEFAULT_PRESETS, loadCompanySettings, type Presets } from "@/lib/presets";
 import { hhmm, longDayHeading, svDate } from "@/lib/dates";
 import { useAccount } from "@/lib/account";
 import { useMonthColour } from "@/lib/project-palette";
@@ -42,6 +45,8 @@ type PassRow = {
   start_time: string;
   end_time: string;
   planned_hours: number;
+  break_minutes: number;
+  hours_manual: boolean;
   headcount: number;
   people: Person[];
 };
@@ -145,7 +150,8 @@ export function DagPanel({ date, heading = true, project }: {
     setBusy(null);
   }
   const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ start: string; end: string; hours: string; headcount: number } | null>(null);
+  const [draft, setDraft] = useState<({ start: string; end: string; headcount: number } & PlannedHours) | null>(null);
+  const [presets, setPresets] = useState<Presets>([...DEFAULT_PRESETS]);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -156,7 +162,7 @@ export function DagPanel({ date, heading = true, project }: {
         .from("pass")
         // The plain FK, named: pass carries M1's composite one too, and an
         // unhinted embed is ambiguous. See pendingDays() for the whole reason.
-        .select("id, project_id, start_time, end_time, planned_hours, headcount, project!pass_project_id_fkey(name)")
+        .select("id, project_id, start_time, end_time, planned_hours, break_minutes, hours_manual, headcount, project!pass_project_id_fkey(name)")
         .eq("work_date", date)
         .is("deleted_at", null)
         .order("start_time");
@@ -202,6 +208,8 @@ export function DagPanel({ date, heading = true, project }: {
         start_time: r.start_time,
         end_time: r.end_time,
         planned_hours: Number(r.planned_hours),
+        break_minutes: r.break_minutes,
+        hours_manual: r.hours_manual,
         headcount: r.headcount,
         people: (assignments ?? [])
           .filter((a) => a.pass_id === r.id)
@@ -273,11 +281,14 @@ export function DagPanel({ date, heading = true, project }: {
       .update({
         start_time: draft.start,
         end_time: draft.end,
-        planned_hours: Number(draft.hours.replace(",", ".")),
+        break_minutes: draft.breakMin,
+        hours_manual: draft.manual,
+        // Only a figure somebody chose is sent: the rest is the database's sum.
+        ...(draft.manual ? { planned_hours: Number(draft.hours.replace(",", ".")) } : {}),
         headcount: draft.headcount,
       })
       .eq("id", p.id);          // this pass, and only this pass
-    if (error) setError(fel(error, "Arbetsledaren kunde inte tas bort från dagen. Kontakta administratören."));
+    if (error) setError(fel(error, "Passet kunde inte sparas. Kontrollera tiderna, eller kontakta administratören."));
     else setNote("Passet är ändrat. Övriga pass är orörda.");
     setEditing(null);
     setDraft(null);
@@ -764,7 +775,7 @@ export function DagPanel({ date, heading = true, project }: {
                 {p.project_name}
               </p>
               <p className="text-[15px] font-medium" style={{ color: C.text2 }}>
-                {hhmm(p.start_time)}–{hhmm(p.end_time)} · {String(p.planned_hours).replace(".", ",")} h
+                {hhmm(p.start_time)}–{hhmm(p.end_time)} · {String(p.planned_hours).replace(".", ",")} h{p.hours_manual && " (manuellt)"}
               </p>
               {/* Step 4b: the leader's row was never a slot the pass demanded,
                   so it is not counted against the headcount here either.
@@ -984,32 +995,31 @@ export function DagPanel({ date, heading = true, project }: {
 
               {editing === p.id && draft ? (
                 <div className="pt-[14px]" style={{ boxShadow: `inset 0 1px 0 ${C.hairline}` }}>
-                  <div className="mb-[14px] flex gap-[10px]">
+                  {/* relative: the wheel card hangs off this row. */}
+                  <div className="relative mb-[14px] flex gap-[10px]">
                     <div className="min-w-0 flex-1">
-                      <SoftField label="Börjar">
-                        <SoftInput type="time" value={draft.start}
-                          onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
-                      </SoftField>
+                      <TimeField label="Börjar" value={draft.start}
+                        onChange={(v) => setDraft({ ...draft, start: v, ...withTimes(draft, v, draft.end) })} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <SoftField label="Slutar">
-                        <SoftInput type="time" value={draft.end}
-                          onChange={(e) => setDraft({ ...draft, end: e.target.value })} />
-                      </SoftField>
+                      <TimeField label="Slutar" value={draft.end}
+                        onChange={(v) => setDraft({ ...draft, end: v, ...withTimes(draft, draft.start, v) })} />
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <SoftField label="Timmar">
-                        <SoftInput inputMode="decimal" value={draft.hours}
-                          aria-label="Timmar"
-                          onChange={(e) => setDraft({ ...draft, hours: e.target.value })} />
-                      </SoftField>
-                    </div>
+                  </div>
+                  <div className="mb-[18px]">
+                    <HoursField
+                      start={draft.start}
+                      end={draft.end}
+                      value={draft}
+                      onChange={(v) => setDraft({ ...draft, ...v })}
+                      presets={presets}
+                    />
                   </div>
                   <div className="flex gap-[10px]">
                     <button
                       type="button"
                       onClick={() => saveEdit(p)}
-                      disabled={busy === p.id}
+                      disabled={busy === p.id || (draft.manual && !(Number(draft.hours.replace(",", ".")) > 0))}
                       className="press-scale flex h-12 flex-1 items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985] disabled:opacity-40"
                       style={{ background: C.accent, color: C.onAccent }}
                     >
@@ -1031,11 +1041,15 @@ export function DagPanel({ date, heading = true, project }: {
                     type="button"
                     onClick={() => {
                       setEditing(p.id);
+                      const start = hhmm(p.start_time), end = hhmm(p.end_time);
                       setDraft({
-                        start: hhmm(p.start_time), end: hhmm(p.end_time),
-                        hours: String(p.planned_hours).replace(".", ","),
-                        headcount: p.headcount,
+                        start, end, headcount: p.headcount,
+                        ...withTimes({
+                          breakMin: p.break_minutes, manual: p.hours_manual,
+                          hours: String(p.planned_hours).replace(".", ","),
+                        }, start, end),
                       });
+                      void loadCompanySettings().then((c) => setPresets(c.presets));
                     }}
                     className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
                     style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}

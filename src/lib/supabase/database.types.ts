@@ -602,6 +602,7 @@ export type Database = {
       pass: {
         Row: {
           batch_id: string | null
+          break_minutes: number
           created_at: string
           created_by: string
           deleted_at: string | null
@@ -609,6 +610,7 @@ export type Database = {
           end_time: string
           end_time_original: string
           headcount: number
+          hours_manual: boolean
           id: string
           planned_hours: number
           project_id: string
@@ -619,6 +621,7 @@ export type Database = {
         }
         Insert: {
           batch_id?: string | null
+          break_minutes: number
           created_at?: string
           created_by: string
           deleted_at?: string | null
@@ -626,6 +629,7 @@ export type Database = {
           end_time: string
           end_time_original: string
           headcount: number
+          hours_manual?: boolean
           id?: string
           planned_hours: number
           project_id: string
@@ -636,6 +640,7 @@ export type Database = {
         }
         Update: {
           batch_id?: string | null
+          break_minutes?: number
           created_at?: string
           created_by?: string
           deleted_at?: string | null
@@ -643,6 +648,7 @@ export type Database = {
           end_time?: string
           end_time_original?: string
           headcount?: number
+          hours_manual?: boolean
           id?: string
           planned_hours?: number
           project_id?: string

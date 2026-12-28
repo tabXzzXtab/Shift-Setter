@@ -270,7 +270,12 @@ const ShiftCard = memo(function ShiftCard({
         )}
         {!bad && typedBreak !== null && typedBreak > 0 && (
           <span className="mt-1 block text-[13px]" style={{ color: C.text2 }}>
-            Ditt eget värde. Rasten blir {typedBreak} min.
+            Manuellt värde. Rasten blir {typedBreak} min.
+          </span>
+        )}
+        {!bad && typedBreak !== null && typedBreak <= 0 && (
+          <span className="mt-1 block text-[13px]" style={{ color: C.text2 }}>
+            Manuellt värde. Tiderna ger {svNumber(span / 60)} h.
           </span>
         )}
       </label>
@@ -667,7 +672,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
 
       setProgress(`Skapar ${i + 1}/${total}…`);
 
-      const { error: rpcErr } = await sb.rpc("create_snabb_pass", {
+      const { data: passId, error: rpcErr } = await sb.rpc("create_snabb_pass", {
         p_project: projectId,
         p_worker: card.personId,
         p_date: date,
@@ -682,6 +687,13 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
       } else {
         done.add(key);
         created++;
+        // The function takes a figure and no more, and reads an ordinary break
+        // out of it. What it cannot know is that the figure was typed.
+        if (passId && (card.customGap || (card.breakMin ?? 0) > 60)) {
+          await sb.from("pass")
+            .update({ hours_manual: Boolean(card.customGap), break_minutes: card.customGap ? 0 : card.breakMin! })
+            .eq("id", passId);
+        }
       }
     }
 

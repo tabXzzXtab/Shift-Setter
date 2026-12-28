@@ -12,7 +12,8 @@ import { TimeField } from "@/components/time-wheel";
 import { PaintCalendar } from "@/components/paint-calendar";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { stockholmToday, svDate } from "@/lib/dates";
-import { defaultHours } from "@/lib/hours";
+import { passHours } from "@/lib/hours";
+import { HoursField, withTimes, type PlannedHours } from "@/components/hours-field";
 import { DEFAULT_PRESETS, loadCompanySettings, type Presets } from "@/lib/presets";
 import { fel } from "@/lib/fel";
 import { useTourAutofill } from "@/components/tour/use-tour-autofill";
@@ -25,21 +26,15 @@ type Row = {
   headcount: number;
   start: string;
   end: string;
-  hours: string;
-  /** Set once the leader types their own figure. From then on the field is
-   *  theirs and the span stops touching it. */
-  hoursTouched: boolean;
-  /** Currently selected rast preset in minutes; null = none selected. */
-  lunchPreset: number | null;
-};
+} & PlannedHours;
 
 const newRow = (): Row => ({
   headcount: 1,
   start: "07:00",
   end: "16:00",
-  hours: defaultHours("07:00", "16:00"),
-  hoursTouched: false,
-  lunchPreset: null,
+  breakMin: 30,
+  hours: passHours("07:00", "16:00", 30),
+  manual: false,
 });
 
 /**
@@ -162,7 +157,7 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
   }
 
   /**
-   * Changing a time re-suggests the hours -- but only while the leader has not
+   * Changing a time moves the hours -- but only while the leader has not
    * typed their own. Overwriting a figure someone entered because they nudged
    * an end time by five minutes would be the app arguing with them.
    */
@@ -170,20 +165,7 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
     setRows((p) => p.map((x, j) => {
       if (j !== i) return x;
       const next = { ...x, [key]: value };
-      if (!x.hoursTouched) next.hours = defaultHours(next.start, next.end, next.lunchPreset ?? 30);
-      return next;
-    }));
-  }
-
-  function setLunchPreset(i: number, minutes: number | null) {
-    setRows((p) => p.map((x, j) => {
-      if (j !== i) return x;
-      return {
-        ...x,
-        lunchPreset: minutes,
-        hours: defaultHours(x.start, x.end, minutes ?? 30),
-        hoursTouched: false,
-      };
+      return { ...next, ...withTimes(next, next.start, next.end) };
     }));
   }
 
@@ -207,7 +189,7 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
 
   // Then the example, written into this screen's own state: the first project
   // the leader has, 07:00-16:00, eight hours, two people. The hours are TYPED
-  // over the prefill (hoursTouched), because "8" is the figure the example
+  // over the prefill (manual), because "8" is the figure the example
   // states rather than the span minus lunch. It is a sandbox step -- the tour
   // shows the filled form and moves on at Nästa; nothing is created.
   useTourAutofill("pass-detail", step === "detail" && projects.length > 0, () => [
@@ -216,7 +198,7 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
     { text: "16:00", typed: false, write: (v: string) => setTime(0, "end", v) },
     {
       text: "8",
-      write: (v: string) => setRows((p) => p.map((x, j) => (j === 0 ? { ...x, hours: v, hoursTouched: true } : x))),
+      write: (v: string) => setRows((p) => p.map((x, j) => (j === 0 ? { ...x, hours: v, manual: true } : x))),
     },
     {
       text: "2",
@@ -263,6 +245,8 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
         start_time_original: r.start,
         end_time_original: r.end,
         planned_hours: Number(r.hours.replace(",", ".")),
+        break_minutes: r.breakMin,
+        hours_manual: r.manual,
         headcount: r.headcount,
         created_by: me,
       })),
@@ -537,54 +521,13 @@ function NyttPass({ asked, fromDay = false }: { asked: string | null; fromDay?: 
                 </div>
               </div>
 
-              {/* Prefilled as the span minus 30 min and still the leader's number
-                  to change (invariant 1); quarter steps. */}
-
-              {/* RAST PRESET BUTTONS. Tapping one recalculates hours using that
-                  break duration instead of the default 30 min. Tapping the same
-                  button deselects it and falls back to 30 min. */}
-              <div className="mb-[14px]">
-                <span className="mb-[6px] block text-[12px] font-bold uppercase" style={{ letterSpacing: ".9px", color: C.text2 }}>
-                  Rast
-                </span>
-                <div className="flex gap-[6px]">
-                  {presets.map((min, j) => {
-                    const active = r.lunchPreset === min;
-                    return (
-                      <button
-                        key={j}
-                        type="button"
-                        aria-pressed={active}
-                        aria-label={`${min} minuters rast${active ? ", aktiv" : ""}`}
-                        onClick={() => setLunchPreset(i, active ? null : min)}
-                        className="flex-1 rounded-[8px] py-[8px] text-[13px] font-bold transition-colors"
-                        style={{
-                          background: active ? C.accent : C.panel2,
-                          color: active ? C.onAccent : C.ink,
-                          border: `1px solid ${active ? C.accent : C.border}`,
-                        }}
-                      >
-                        {min} min
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <span className="mb-[6px] block text-[12px] font-bold uppercase" style={{ letterSpacing: ".9px", color: C.text2 }}>
-                Timmar
-              </span>
-              <Stepper
-                label={`Timmar på rad ${i + 1}`}
-                decLabel={`Färre timmar, rad ${i + 1}`}
-                incLabel={`Fler timmar, rad ${i + 1}`}
-                step={0.25}
-                min={0}
-                max={24}
-                unit="h"
-                value={r.hours}
-                onChange={(v) => setRows((p) => p.map((x, j) =>
-                  j === i ? { ...x, hours: v, hoursTouched: true } : x))}
+              <HoursField
+                start={r.start}
+                end={r.end}
+                value={r}
+                onChange={(v) => setRows((p) => p.map((x, j) => (j === i ? { ...x, ...v } : x)))}
+                presets={presets}
+                row={`rad ${i + 1}`}
               />
             </Card>
           ))}
