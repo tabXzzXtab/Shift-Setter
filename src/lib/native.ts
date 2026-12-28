@@ -16,16 +16,21 @@ export function isNative(): boolean {
 }
 
 /**
- * Where a new person gets UrKoll, for the text an admin sends them with their
- * login. The app first; urkoll.se for everyone without an iPhone, and until
- * the app is on the phone. One sentence in one place, used by onboarding, Ny
- * arbetare and Ny arbetare (flera).
+ * Where a new person gets the app, for the text an admin sends with a login.
+ *
+ * EMPTY UNTIL THE APP IS RELEASED (owner, 2026-12-28): it is only on
+ * TestFlight, and nobody can be told to download it. While it is empty the web
+ * link is the only instruction, and the CSV's App column is blank. When the
+ * owner says the app is live, set it to
+ * "Ladda ner UrKoll från App Store (iPhone)" and every text follows.
  */
-export const APP_LINE = "Ladda ner UrKoll från App Store (iPhone)";
+export const APP_LINE: string = "";
 
-/** The first two lines of every login text: the app, then the web. */
+/** How to get in, the first line or lines of every login text. */
 export function accessLines(webUrl: string): string {
-  return `App: ${APP_LINE}\nWebb (Android och dator): ${webUrl}`;
+  return APP_LINE
+    ? `App: ${APP_LINE}\nWebb (Android och dator): ${webUrl}`
+    : `Länk: ${webUrl}`;
 }
 
 /**

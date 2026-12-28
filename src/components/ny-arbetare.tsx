@@ -251,12 +251,14 @@ export function NyArbetareForm({
               className="flex flex-col gap-[10px] rounded-[10px] px-4 py-[14px]"
               style={{ background: C.panel2 }}
             >
+              {APP_LINE && (
+                <div>
+                  <EntryLabel>App</EntryLabel>
+                  <div className="text-[15px] font-semibold">{APP_LINE}</div>
+                </div>
+              )}
               <div>
-                <EntryLabel>App</EntryLabel>
-                <div className="text-[15px] font-semibold">{APP_LINE}</div>
-              </div>
-              <div>
-                <EntryLabel>Webb (Android och dator)</EntryLabel>
+                <EntryLabel>{APP_LINE ? "Webb (Android och dator)" : "Länk"}</EntryLabel>
                 <div className="break-all text-[15px] font-semibold">{loginLink()}</div>
               </div>
               <div>
