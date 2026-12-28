@@ -10,6 +10,8 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, type Role } from "@/lib/account";
 import { signAvatars } from "@/lib/avatar";
+import { BILD_KVAR, deletePictures } from "@/lib/erase";
+import { BorttagnaKonton } from "@/components/borttagna-konton";
 import { fel } from "@/lib/fel";
 import { useStuck } from "@/lib/screen-edge";
 
@@ -80,12 +82,13 @@ function AllaKonton() {
   const [faces, setFaces] = useState<Map<string, string>>(new Map());
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   /** A removal with nothing else to say fades; a warning stays as `note`. */
   const [toast, setToast] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Konto | null>(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  /** Deleted accounts that match the search, so "Ingen träff" is about both. */
+  const [gone, setGone] = useState(0);
   const [searchBar, stuck] = useStuck();
 
   useEffect(() => {
@@ -112,45 +115,24 @@ function AllaKonton() {
   }, [tick]);
 
   /**
-   * Removal. The database decides whether the account is erased outright or
-   * shut down with its rows intact -- it asks the foreign keys, because an
-   * account that has confirmed a day cannot lose the name on those hours
-   * (invariant 3). The Edge Function is only there for auth.users, which needs
-   * the service-role key and can never be reached from a static bundle.
+   * Removal, at once. public.delete_account() takes the login and the contact
+   * details; the work stays under the person's name, marked as deleted.
    */
   async function remove(k: Konto) {
-    setBusy(true); setError(null); setNote(null);
+    setBusy(true); setError(null);
     const sb = getSupabase();
-    const { data: { session } } = await sb.auth.getSession();
-
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/delete-account`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token ?? ""}`,
-        },
-        body: JSON.stringify({ account_id: k.id }),
-      },
-    );
-    const body = await res.json().catch(() => ({ error: "Oväntat svar från servern." }));
-
+    let { error: err } = await sb.rpc("may_delete_account", { p_account: k.id });
+    const pictures = !err && await deletePictures(k.id);
+    if (pictures) ({ error: err } = await sb.rpc("delete_account", { p_account: k.id }));
     setBusy(false);
     setConfirming(null);
-
-    if (!res.ok) {
-      setError(fel(body.error, "Kontot kunde inte tas bort. Kontakta administratören."));
+    if (!pictures || err) {
+      setError(err ? fel(err, "Kontot kunde inte tas bort. Försök igen.") : BILD_KVAR);
       return;
     }
 
     const who = k.name ?? k.email ?? "Kontot";
-    if (!body.warning && body.mode === "raderat") setToast(`${who} är borttagen.`);
-    else setNote(
-      body.warning
-        ? body.warning
-        : `${who} är borttagen. Namnet står kvar på de arbetsdagböcker som redan är skapade.`,
-    );
+    setToast(`${who} är borttagen.`);
     setTick((t) => t + 1);
   }
 
@@ -185,10 +167,9 @@ function AllaKonton() {
   return (
     <SoftScreen title="Hitta ett konto" back="/installningar">
       <SoftToast message={toast} onDone={() => setToast(null)} />
-      {(error || note) && (
+      {error && (
         <div className="flex flex-col gap-[10px] px-4 pb-[10px] pt-[2px]">
-          {error && <SoftNotice tone="stop">{error}</SoftNotice>}
-          {note && !error && <SoftNotice tone="live">{note}</SoftNotice>}
+          <SoftNotice tone="stop">{error}</SoftNotice>
         </div>
       )}
 
@@ -244,7 +225,7 @@ function AllaKonton() {
         />
       </div>
 
-      {rows.length <= 1 && (
+      {rows.length <= 1 && gone === 0 && (
         <div className="px-4">
           <EmptyState headline="Inga andra konton än ditt">
             Skapa konto lägger till den första arbetaren.
@@ -252,7 +233,7 @@ function AllaKonton() {
         </div>
       )}
 
-      {rows.length > 1 && found === 0 && (
+      {rows.length > 1 && found === 0 && gone === 0 && (
         <div className="px-4">
           <EmptyState headline="Ingen träff">
             Inget konto matchar “{query.trim()}”. Prova en del av namnet eller e-posten.
@@ -310,6 +291,8 @@ function AllaKonton() {
         </div>
       ))}
 
+      <BorttagnaKonton key={tick} query={query} onCount={setGone} />
+
       {/* Removal is asked about before it happens, and the question is honest
           about BOTH outcomes without pretending to know which one this is: the
           database decides that by asking the foreign keys. */}
@@ -320,9 +303,9 @@ function AllaKonton() {
           </div>
           <p className="mb-[18px] text-[15px] font-medium"
              style={{ color: C.text2, textWrap: "pretty" }}>
-            Kontot försvinner ur listan och personen kan inte logga in igen. Pass
-            som inte har börjat frisläpps. Har de arbetat står namnet kvar på de
-            arbetsdagböcker som redan är skapade.
+            Personen kan aldrig logga in igen. Kontaktuppgifter och bild tas bort, och
+            pass som inte har börjat frisläpps. Arbetade timmar och pass finns kvar med
+            namnet. Bankuppgifterna finns kvar tills du har markerat lönen som utbetald.
           </p>
           <div className="flex flex-col gap-[10px]">
             <DangerButton solid disabled={busy} onClick={() => void remove(confirming)}>

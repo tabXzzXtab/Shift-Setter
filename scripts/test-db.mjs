@@ -41,6 +41,20 @@ const perturbIn = (signature, find, replace) => async (client) => {
   return def.replace(find, replace);
 };
 
+/** One rule held up in two functions: both are opened. */
+const together = (...parts) => async (client) => {
+  const sql = [];
+  for (const part of parts) sql.push(await part(client));
+  return sql.join(";\n");
+};
+
+/** A view with one piece of its WHERE taken out. */
+const perturbView = (view, find, replace) => async (client) => {
+  const { rows } = await client.query("select pg_get_viewdef($1::regclass) as def", [view]);
+  if (!rows[0].def.includes(find)) throw new Error(`control text no longer present in ${view}: ${find}`);
+  return `create or replace view ${view} as ${rows[0].def.replace(find, replace)}`;
+};
+
 /** The tier walk lives in app.fill_pass; most generated controls target it. */
 const perturb = (find, replace) => perturbIn("app.fill_pass(uuid)", find, replace);
 
@@ -333,49 +347,6 @@ const CONTROLS = [
    "create policy personal_event_write on public.personal_event for all " +
    "using (owner_id = (select auth.uid())) with check (true)",
    "PERSONAL.cannot_create_in_another_name"],
-
-  ["radera mitt konto -- only admins are told",
-   // The role filter gone: every active account in the company hears that a
-   // colleague asked to be deleted.
-   perturbIn("public.request_account_deletion()",
-             "and a.role       = 'admin'", "and true"),
-   "DELREQ.only_admins_are_told"],
-
-  ["radera mitt konto -- only the person's own company is told",
-   // The tenancy filter gone: Suite Klient AB's admins are admins too, so
-   // they hear about a request in a company they have nothing to do with.
-   perturbIn("public.request_account_deletion()",
-             "where a.tenant_id  = v_tenant", "where true"),
-   "DELREQ.another_company_is_not_told"],
-
-  ["radera mitt konto -- asking twice wakes nobody twice",
-   // The early return gone: the second call falls through and notifies the
-   // admins again.
-   perturbIn("public.request_account_deletion()",
-             "if not found then", "if false then"),
-   "DELREQ.asking_twice_says_so"],
-
-  ["radera mitt konto -- a colleague cannot read the request",
-   "drop policy account_deletion_request_select on public.account_deletion_request; " +
-   "create policy account_deletion_request_select on public.account_deletion_request " +
-   "for select using (true)",
-   "DELREQ.colleague_cannot_read"],
-
-  ["radera mitt konto -- another company's admin cannot read the request",
-   // in_tenant() taken out of the read policy, the admin half left: an admin
-   // of ANY company then reads every company's requests.
-   "drop policy account_deletion_request_select on public.account_deletion_request; " +
-   "create policy account_deletion_request_select on public.account_deletion_request " +
-   "for select using (account_id = (select auth.uid()) or app.is_admin())",
-   "DELREQ.another_company_admin_cannot_read"],
-
-  ["radera mitt konto -- nobody writes a request directly",
-   // A write grant and a permissive insert policy: the two things whose
-   // absence keeps the RPC the only way in.
-   "grant insert on public.account_deletion_request to authenticated; " +
-   "create policy account_deletion_request_insert on public.account_deletion_request " +
-   "for insert with check (true)",
-   "DELREQ.no_direct_write"],
 
   ["personlig kalender -- a reminder is one of the five the form offers",
    // Without the constraint a phone would be handed an offset no screen can
@@ -1035,8 +1006,8 @@ const CONTROLS = [
    // exactly the mistake the filter prevents.
    perturbIn("app.tg_account_pause()",
              "      and app.pass_start_at(p.work_date, p.start_time) > now()\n" +
-             "    order by p.work_date",
-             "      and p.work_date >= app.stockholm_today()\n    order by p.work_date"),
+             "      and not exists",
+             "      and p.work_date >= app.stockholm_today()\n      and not exists"),
    "PAUSE.keeps_started_shift"],
 
   // ---- the two holes found reading Step 5c against the spec ---------------
@@ -1312,15 +1283,12 @@ const CONTROLS = [
   ["alla konton -- a shut-down account's worker is soft-deleted",
    // INVARIANT 8. Without it the account is inactive but the worker row is
    // still live, so every roster and every sum goes on counting them.
-   perturbIn("public.delete_account(uuid)",
-             "    update public.worker\n" +
-             "       set deleted_at = now()\n" +
-             "     where account_id = p_account and deleted_at is null;",
-             "    null;"),
+   perturbIn("app.shut_account(uuid)",
+             "avatar_url = null, deleted_at = coalesce(deleted_at, now()),", "avatar_url = null,"),
    "KONTO.history_worker_soft_deleted"],
 
   ["alla konton -- only an admin removes an account",
-   perturbIn("public.delete_account(uuid)",
+   perturbIn("public.may_delete_account(uuid,uuid)",
              "if not app.is_admin() then", "if false then"),
    "KONTO.arbetare_cannot_remove"],
 
@@ -1599,6 +1567,199 @@ const CONTROLS = [
    perturbIn("app.tg_notify_day_approved()",
              "where t.project_id  = new.project_id", "where false and t.project_id  = new.project_id"),
    "DAYNOTICE.workers_told"],
+  // ---- Radera mitt konto (20261228200000) ----------------------------------
+  ["radera -- nothing runs on a timer",
+   "create extension pg_cron",
+   "SHUT.no_scheduled_job"],
+
+  ["radera -- no company can be deleted",
+   "create function public.delete_my_company() returns void language plpgsql security definer as " +
+   "$x$ begin delete from public.tenant where id = app.current_tenant_id(); end $x$",
+   "SHUT.no_company_can_be_deleted"],
+
+  ["radera -- a signed-in user cannot call the function that shuts an account",
+   "grant execute on function app.shut_account(uuid) to authenticated",
+   "SHUT.internals_are_closed"],
+
+  ["radera -- only an admin deletes somebody else",
+   // KONTO's own caller is still refused, so this control reaches the leader.
+   perturbIn("public.may_delete_account(uuid,uuid)",
+             "if not app.is_admin() then", "if app.current_role() = 'arbetare' then"),
+   "SHUT.a_leader_cannot"],
+
+  ["radera -- an admin deletes only in their own company",
+   perturbIn("public.may_delete_account(uuid,uuid)",
+             "perform app.guard_tenant('account', p_account);", "null;"),
+   "SHUT.another_companys_admin_cannot"],
+
+  ["radera -- the picture goes first",
+   perturbIn("app.shut_account(uuid)", "where o.bucket_id = 'avatars'", "where false and o.bucket_id = 'avatars'"),
+   "SHUT.the_picture_goes_first"],
+
+  ["radera -- a session that has not run out opens nothing",
+   perturbIn("app.current_worker_id()", " and w.deleted_at is null", ""),
+   "SHUT.the_old_session_reads_nothing"],
+
+  ["radera -- the login is deleted, not left behind",
+   perturbIn("app.shut_account(uuid)", "delete from auth.users where id = p_account;", "null;"),
+   "SHUT.the_login_goes"],
+
+  ["radera -- the contact details go",
+   perturbIn("app.shut_account(uuid)", "anhorig_namn = null, ", ""),
+   "SHUT.the_contact_details_go"],
+
+  ["radera -- own ärenden go",
+   perturbIn("app.shut_account(uuid)",
+             "delete from public.personal_event        where owner_id   = p_account;", "null;"),
+   "SHUT.the_private_things_go"],
+
+  ["radera -- the work outlives the account",
+   perturbIn("app.shut_account(uuid)",
+             "    delete from public.pass_offer          o",
+             "    alter table public.tilldelning disable trigger user;\n" +
+             "    delete from public.tilldelning t using public.worker w where w.id = t.worker_id " +
+             "and w.account_id = p_account and t.confirmed_hours is not null;\n" +
+             "    alter table public.tilldelning enable trigger user;\n" +
+             "    delete from public.pass_offer          o"),
+   "SHUT.the_work_remains"],
+
+  ["radera -- a shift not started is given back",
+   perturbIn("app.shut_account(uuid)",
+             "and app.pass_start_at(p.work_date, p.start_time) > now()", "and false"),
+   "SHUT.the_future_is_released"],
+
+  ["radera -- the marker does not outlive the act",
+   perturbIn("app.shut_account(uuid)", "delete from app.erasure where target = p_account;", "null;"),
+   "SHUT.no_marker_left"],
+
+  ["radera -- the name stays on the records",
+   // What 20261228190000 did.
+   perturbIn("app.shut_account(uuid)", "set email = null, phone = null,",
+             "set name = 'Borttagen användare', email = null, phone = null,"),
+   "SHUT.the_name_stays_on_the_records"],
+
+  ["radera -- the project total still counts them",
+   // project_hours as it was, leaving a deleted worker's hours out.
+   `create or replace view public.project_hours as
+      select pr.id as project_id, pr.name, pr.site_address, pr.start_date,
+             coalesce(sum(t.confirmed_hours) filter (where w.id is not null), 0::numeric) as hours
+      from public.project pr
+      left join public.pass p on p.project_id = pr.id and p.deleted_at is null
+      left join public.tilldelning t on t.pass_id = p.id and t.released_at is null
+      left join public.worker w on w.id = t.worker_id and w.deleted_at is null
+      where pr.deleted_at is null and app.leads_project(pr.id) and app.in_tenant(pr.tenant_id)
+      group by pr.id, pr.name, pr.site_address, pr.start_date`,
+   "SHUT.the_project_total_is_unchanged"],
+
+  ["radera -- the name view cannot be written through",
+   "grant delete on public.worker_name to authenticated",
+   "SHUT.the_name_view_is_read_only"],
+
+  ["radera -- the pay details wait for the pay",
+   perturbIn("app.shut_account(uuid)", "    if v_unpaid then\n", "    if false then\n"),
+   "SHUT.the_contact_details_go"],
+
+  ["radera -- the personnummer waits with them",
+   perturbIn("app.shut_account(uuid)", "case when v_unpaid then personnummer end", "null"),
+   "SHUT.pay_details_are_kept"],
+
+  ["radera -- a leader reads no pay details",
+   perturbView("public.removed_account", " AND app.is_admin()", ""),
+   "SHUT.a_leader_reads_no_pay_details"],
+
+  ["radera -- a leader clears no pay details",
+   perturbIn("public.clear_pay_details(uuid)", "if not app.is_admin() then", "if false then"),
+   "SHUT.a_leader_cannot_clear_them"],
+
+  ["radera -- names stay inside the tenancy",
+   perturbView("public.worker_name", "app.in_tenant(tenant_id) AND ", ""),
+   "SHUT.another_company_reads_nothing"],
+
+  ["radera -- pay details stay inside the tenancy",
+   perturbView("public.removed_account", " AND app.in_tenant(a.tenant_id)", ""),
+   "SHUT.another_company_reads_nothing"],
+
+  ["radera -- a day not closed yet can still be paid for",
+   perturbIn("app.shut_account(uuid)", "or not exists (select 1 from public.project_day pd", "or false and not exists (select 1 from public.project_day pd"),
+   "SHUT.a_day_not_closed_keeps_pay_details"],
+
+  ["radera -- with nothing owed nothing is kept",
+   perturbIn("app.shut_account(uuid)", "      into v_unpaid;", "      into v_unpaid; v_unpaid := true;"),
+   "SHUT.nothing_owed_keeps_nothing"],
+
+  ["radera -- the old session uploads no picture",
+   "create or replace function app.my_account_exists() returns boolean language sql stable security definer set search_path to '' as $x$ select true $x$",
+   "SHUT.the_old_session_writes_no_picture"],
+
+  ["radera -- a picture lies flat in its folder",
+   "drop policy avatars_write on storage.objects; create policy avatars_write on storage.objects for insert with check " +
+   "(bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text and app.my_account_exists())",
+   "SHUT.a_picture_cannot_hide_in_a_folder"],
+
+  ["radera -- a confirmation keeps its name",
+   perturbView("public.day_history", "(cw.account_id = pd.confirmed_by)", "((cw.account_id = pd.confirmed_by) AND (cw.deleted_at IS NULL))"),
+   "SHUT.a_confirmation_keeps_its_name"],
+
+  ["radera -- another company clears nothing",
+   perturbIn("public.clear_pay_details(uuid)", "perform app.guard_tenant('account', p_account);", "null;"),
+   "SHUT.another_company_cannot_clear_them"],
+
+  ["radera -- a live account keeps its details",
+   perturbIn("public.clear_pay_details(uuid)", "and a.deleted_at is not null", ""),
+   "SHUT.a_live_account_keeps_its_details"],
+
+  ["radera -- one press clears all of them",
+   perturbIn("public.clear_pay_details(uuid)", "delete from public.profile where account_id = p_account;", "null;"),
+   "SHUT.pay_details_go_when_paid"],
+
+  ["radera -- the other admins are told",
+   perturbIn("public.delete_my_account()", "perform app.tell_admins_deleted(v_me);", "null;"),
+   "SHUT.admins_are_told"],
+
+  ["radera -- and nobody else",
+   perturbIn("app.tell_admins_deleted(uuid)", "and o.role = 'admin' and o.active", "and o.active"),
+   "SHUT.nobody_else_is_told"],
+
+  ["push -- the admin's phone is rung",
+   // The bug as it was: the alias nobody declared, swallowed by the handler.
+   perturbIn("app.tg_notification_push()",
+             "select decrypted_secret into v_secret", "select vault.decrypted_secret into v_secret"),
+   "SHUT.push_is_dispatched"],
+
+  ["last admin -- appoints somebody first",
+   // Held up twice: the guard on account refuses as well. Opened for this one
+   // company only, or invariant 11's own assertions would fail first.
+   together(
+     perturbIn("public.may_delete_account(uuid,uuid)", "elsif app.is_last_admin() then", "elsif false then"),
+     perturbIn("app.tg_last_admin_guard()", "if v_remaining = 0 then",
+               "if v_remaining = 0 and old.tenant_id <> '5050aaaa-0000-0000-0000-000000000000' then")),
+   "SOLO.the_last_admin_appoints_first"],
+
+  ["last admin -- hands over inside their own company",
+   together(
+     perturbIn("public.may_delete_account(uuid,uuid)", "and a.tenant_id = v_target.tenant_id ", ""),
+     perturbIn("public.hand_over_and_delete_me(uuid)", "perform app.shut_account(v_me);", "null;")),
+   "SOLO.cannot_hand_over_to_another_company"],
+
+  ["last admin -- hands over to somebody who can sign in",
+   together(
+     perturbIn("public.may_delete_account(uuid,uuid)", "and a.tenant_id = v_target.tenant_id and a.active ", "and a.tenant_id = v_target.tenant_id "),
+     perturbIn("public.hand_over_and_delete_me(uuid)", "perform app.shut_account(v_me);", "null;")),
+   "SOLO.cannot_hand_over_to_a_paused_account"],
+
+  ["last admin -- only they hand it over",
+   together(
+     perturbIn("public.may_delete_account(uuid,uuid)", "elsif p_new_admin is not null then", "elsif false then"),
+     perturbIn("public.hand_over_and_delete_me(uuid)", "perform app.shut_account(v_me);", "null;")),
+   "SOLO.an_arbetare_cannot_take_over"],
+
+  ["last admin -- handing over deletes the old one",
+   perturbIn("public.hand_over_and_delete_me(uuid)", "perform app.shut_account(v_me);", "null;"),
+   "SOLO.handing_over_works"],
+
+  ["last admin -- a name only the login held is written down",
+   perturbIn("app.shut_account(uuid)", "coalesce(nullif(btrim(u.raw_user_meta_data ->> 'name'), ''), 'Namn saknas')", "'Namn saknas'"),
+   "SOLO.the_name_outlives_the_login"],
 ];
 
 const client = new pg.Client({

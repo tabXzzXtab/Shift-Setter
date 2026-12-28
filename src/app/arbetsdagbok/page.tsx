@@ -338,7 +338,7 @@ function Arbetsdagbok() {
       .is("released_at", null)
       .neq("source", "ledare");
 
-    const { data: roster } = await sb.from("worker_roster").select("id, name");
+    const { data: roster } = await sb.from("worker_name").select("id, name");
     const names = new Map((roster ?? []).map((w) => [w.id, w.name ?? ""]));
 
     const { data: days } = await sb

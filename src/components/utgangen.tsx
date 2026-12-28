@@ -1,5 +1,6 @@
 "use client";
 
+import { RaderaMittKonto } from "@/components/radera-konto";
 import { useEffect, useState } from "react";
 import { C, SHADOW } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
@@ -55,7 +56,7 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-utgangen={expired.name}
-      className="flex min-h-dvh items-center justify-center px-4 pb-[calc(40px+var(--sab))] pt-[calc(40px+var(--page-top))]"
+      className="flex min-h-dvh flex-col items-center justify-center px-4 pb-[calc(40px+var(--sab))] pt-[calc(40px+var(--page-top))]"
       style={{ background: C.ground }}
     >
       <div
@@ -80,6 +81,9 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
           {UTGANGEN}
         </p>
       </div>
+      {/* The way out for good: an account in a company whose time has run out
+          is still an account, and every account can be deleted from the app. */}
+      <div className="w-full max-w-[420px]"><RaderaMittKonto /></div>
     </div>
   );
 }

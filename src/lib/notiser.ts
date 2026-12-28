@@ -14,7 +14,7 @@ import { svDate } from "@/lib/dates";
 export type NotisKind =
   | "shift_offered" | "shift_deleted" | "day_unconfirmed" | "day_flagged"
   | "leader_replaced" | "pass_closed" | "snabb_review" | "day_admin_confirmed"
-  | "day_approved" | "day_awaiting_review" | "account_deletion_requested";
+  | "day_approved" | "day_awaiting_review" | "account_deleted";
 
 export type NotisRow = {
   id: string;
@@ -25,7 +25,7 @@ export type NotisRow = {
   project_name: string | null;
   payload: {
     project_id?: string; work_date?: string;
-    /** account_deletion_requested: who asked, and their name when they asked. */
+    /** account_deleted: who it was, and their name. */
     account_id?: string; name?: string;
   } | null;
 };
@@ -54,11 +54,14 @@ export function notisText(n: NotisRow): { title: string; body: string } {
       return { title: "Pass stängt", body: `Passet ${datum} på ${projekt} har stängts` };
     case "day_flagged":
       return { title: "Dag flaggad", body: `Dagen ${datum} på ${projekt} kräver din uppmärksamhet` };
-    case "account_deletion_requested":
+    case "account_deleted":
       return {
-        title: "Begäran om radering",
-        body: `${n.payload?.name?.trim() || "Ett konto"} har begärt att kontot raderas`,
+        title: "Konto raderat",
+        body: `${n.payload?.name?.trim() || "En användare"} har raderat sitt konto`,
       };
+    // A kind written by a newer database than this app knows.
+    default:
+      return { title: "Notis", body: "Uppdatera appen för att läsa den här notisen" };
   }
 }
 
@@ -86,8 +89,10 @@ export function notisHref(n: NotisRow): string {
       return "/mina-pass";
     case "day_admin_confirmed":
       return "/historik";
-    case "account_deletion_requested":
-      return n.payload?.account_id ? `/konto?id=${n.payload.account_id}` : "/konton";
+    case "account_deleted":
+      return "/konton";
+    default:
+      return "/";
   }
 }
 

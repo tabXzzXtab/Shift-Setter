@@ -1,153 +1,185 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { C, Card, SecondaryButton, SectionLabel, SoftDialog, SoftNotice } from "@/components/soft";
+import {
+  C, Card, DangerButton, SecondaryButton, SectionLabel, SoftDialog, SoftNotice,
+} from "@/components/soft";
 import { getSupabase } from "@/lib/supabase/client";
+import { useAuth } from "@/lib/supabase/auth";
+import { BILD_KVAR, deletePictures } from "@/lib/erase";
 import { fel } from "@/lib/fel";
-import { tapLight } from "@/lib/haptics";
+import { flash } from "@/lib/flash";
+import { ROLE_LABEL, type Role } from "@/lib/account";
 
 /**
- * Radera mitt konto -- a REQUEST to the company's admins, from inside the app.
+ * Radera mitt konto (App Store 5.1.1(v)). It takes effect at once: the login
+ * and the contact details go, and the work stays with the company under the
+ * person's name.
  *
- * App Store guideline 5.1.1(v) asks that a person can start deleting their
- * account in the app. An account here belongs to an employer and carries the
- * company's records, and removing one is an admin's act through
- * delete_account() -- which keeps history and protects the last admin. So
- * this files a request (public.request_account_deletion()) and every admin of
- * the person's company is told, in the feed and by push. The admin removes the
- * account from Alla Konton as for anybody else.
+ *   Anybody whose company has another admin: one confirmation, and it is done.
+ *   The other admins are told; nobody has to approve it.
  *
- * On your own account: the button, a confirmation, and afterwards the date
- * you asked. On somebody else's, for an admin: a notice that they asked.
+ *   The company's last admin picks who takes over, and that person is made
+ *   admin and the account deleted in one act (invariant 11).
+ *
+ * WHAT IT READS answers for the caller alone (public.my_account_deletion()),
+ * and answers a paused account and one in an expired company too. Those two
+ * screens draw this component for the same reason: they are the only thing
+ * such a person can see.
  */
 
-function svDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("sv-SE", {
-    timeZone: "Europe/Stockholm", day: "numeric", month: "long", year: "numeric",
-  });
-}
+type Status = { last_admin: boolean; company: string };
+type Person = { id: string; name: string | null; role: Role };
 
-export function RaderaKonto({
-  accountId, isSelf, isAdmin, name,
-}: {
-  accountId: string;
-  isSelf: boolean;
-  isAdmin: boolean;
-  name: string | null;
-}) {
-  const [requestedAt, setRequestedAt] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
+/** Your own account. */
+export function RaderaMittKonto() {
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  const [status, setStatus] = useState<Status | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [open, setOpen] = useState(false);
+  const [heir, setHeir] = useState<Person | null>(null);
   const [busy, setBusy] = useState(false);
-  // The caller's own company has no other active admin: there is nobody to
-  // send the request to. Read rather than remembered, so it is still said
-  // after the screen is opened again.
-  const [soleAdmin, setSoleAdmin] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    if (!isSelf && !isAdmin) return;
+    if (!uid) return;
     let live = true;
     void (async () => {
-      // RLS: the person and their company's admins read it; anybody else
-      // gets no row, which reads the same as "never asked".
-      const { data } = await getSupabase()
-        .from("account_deletion_request")
-        .select("requested_at")
-        .eq("account_id", accountId)
-        .maybeSingle();
+      const sb = getSupabase();
+      const { data, error: err } = await sb.rpc("my_account_deletion");
+      const row = (data?.[0] ?? null) as Status | null;
+      const list = row?.last_admin ? await sb.rpc("handover_candidates") : null;
       if (!live) return;
-      setRequestedAt(data?.requested_at ?? null);
-      if (isSelf && isAdmin) {
-        const { count } = await getSupabase()
-          .from("account_directory")
-          .select("id", { count: "exact", head: true })
-          .eq("role", "admin").eq("active", true).neq("id", accountId);
-        if (live) setSoleAdmin((count ?? 0) === 0);
-      }
+      // What is on screen stays: a lost connection must not take the button,
+      // or the message that explains it, away.
+      const failed = err ?? list?.error ?? null;
+      setUnread(failed ? fel(failed, "Kunde inte läsa kontot. Försök igen.") : null);
+      if (failed) return;
+      setStatus(row);
+      setPeople((list?.data ?? []) as Person[]);
     })();
     return () => { live = false; };
-  }, [accountId, isSelf, isAdmin, tick]);
+  }, [uid, tick]);
 
-  async function send() {
-    tapLight();
+  const close = () => { if (!busy) { setOpen(false); setError(null); setHeir(null); } };
+
+  async function remove() {
+    if (!uid || !status || (status.last_admin && !heir)) return;
     setBusy(true); setError(null);
-    const { data, error: err } = await getSupabase().rpc("request_account_deletion");
-    setBusy(false);
+    const sb = getSupabase();
+    let { error: err } = await sb.rpc("may_delete_account", { p_account: uid, p_new_admin: heir?.id });
+    if (!err) {
+      if (!(await deletePictures(uid))) { setBusy(false); setError(BILD_KVAR); return; }
+      ({ error: err } = heir
+        ? await sb.rpc("hand_over_and_delete_me", { p_new_admin: heir.id })
+        : await sb.rpc("delete_my_account"));
+    }
     if (err) {
-      setError(fel(err, "Begäran kunde inte skickas. Försök igen."));
+      setBusy(false);
+      setError(fel(err, "Kontot kunde inte raderas. Försök igen."));
+      // Who is admin may have changed while the dialog was open.
+      setHeir(null); setTick((t) => t + 1);
       return;
     }
-    if (data === "no_admin") setSoleAdmin(true);
-    setAsking(false);
-    setTick((t) => t + 1);
+    // The account is gone, and this device forgets the session with it.
+    // AuthGate sends a signed-out visitor to /login.
+    await sb.auth.signOut({ scope: "local" }).catch(() => {});
+    flash("Ditt konto är raderat.");
   }
 
-  if (!isSelf) {
-    if (!isAdmin || !requestedAt) return null;
+  if (!status && unread) {
     return (
-      <div className="px-4 pt-[26px]" data-deletion-requested>
-        <SoftNotice tone="warn">
-          {name ?? "Personen"} begärde den {svDay(requestedAt)} att kontot raderas.
-          Ta bort kontot från Alla Konton.
-        </SoftNotice>
+      <div className="px-4 pt-[26px] text-left" data-radera-konto>
+        <SectionLabel>Radera konto</SectionLabel>
+        <SoftNotice tone="stop">{unread}</SoftNotice>
+        <div className="pt-3">
+          <SecondaryButton onClick={() => setTick((t) => t + 1)}>Försök igen</SecondaryButton>
+        </div>
       </div>
     );
   }
+  if (!status) return null;
+  const { last_admin: last, company } = status;
+  const alone = last && people.length === 0;
 
   return (
-    <div className="px-4 pt-[26px]" data-radera-konto>
+    <div className="px-4 pt-[26px] text-left" data-radera-konto>
       <SectionLabel>Radera konto</SectionLabel>
       <Card radius={16} pad="p-[18px]">
-        {requestedAt ? (
-          <p className="text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
-            {soleAdmin
-              ? "Du är företagets enda administratör, så ingen annan kan ta bort kontot. Lägg till en administratör under Alla Konton, eller kontakta UrKoll."
-              : `Du begärde den ${svDay(requestedAt)} att kontot raderas. Företagets administratör har fått besked och tar bort det.`}
-          </p>
-        ) : (
-          <>
-            <p className="mb-[14px] text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
-              Begäran skickas till företagets administratör, som tar bort kontot.
-              Timmar som redan har rapporterats finns kvar i företagets arbetsdagböcker.
-            </p>
-            <button
-              type="button"
-              onClick={() => setAsking(true)}
-              disabled={busy}
-              className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985] disabled:opacity-40"
-              style={{ background: C.stopBg, color: C.stopInk }}
-            >
-              Radera mitt konto
-            </button>
-          </>
-        )}
-        {error && <div className="pt-3"><SoftNotice tone="stop">{error}</SoftNotice></div>}
+        <p className="text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
+          {last
+            ? "Du är företagets enda administratör. Innan ditt konto raderas väljer du vem som tar över."
+            : "Din inloggning och dina kontaktuppgifter tas bort direkt. Timmar och pass du har arbetat finns kvar hos företaget."}
+        </p>
+        <div className="mt-[14px]">
+          <DangerButton onClick={() => setOpen(true)}>Radera mitt konto</DangerButton>
+        </div>
       </Card>
 
-      {asking && (
-        <SoftDialog label="Radera mitt konto" onDismiss={busy ? undefined : () => setAsking(false)}>
+      {open && (
+        <SoftDialog label="Radera mitt konto" onDismiss={busy ? undefined : close}>
           <div className="text-[20px] font-bold" style={{ letterSpacing: "-.4px" }}>
-            Radera ditt konto?
+            {last ? "Vem tar över?" : "Radera ditt konto?"}
           </div>
-          <p className="mt-2 text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
-            Administratören får en begäran om att ta bort ditt konto. När det är
-            borttaget kan du inte logga in längre.
-          </p>
+          <div className="mt-2 text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
+            {alone ? (
+              <p>
+                Det finns ingen annan aktiv person i {company} att lämna över till. Skapa ett konto
+                åt någon först.
+              </p>
+            ) : (
+              <>
+                {last && <p>Personen blir administratör för {company} när ditt konto raderas.</p>}
+                {last && (
+                  <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Ny administratör">
+                    {people.map((p) => {
+                      const on = heir?.id === p.id;
+                      return (
+                        <button
+                          key={p.id} type="button" role="radio" aria-checked={on} disabled={busy}
+                          onClick={() => setHeir(p)}
+                          className="press-scale flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[14px] px-4 py-2 text-left"
+                          style={{ color: C.ink, border: `${on ? 2 : 1}px solid ${on ? C.accent : C.border}`, background: C.surface }}
+                        >
+                          <span className="min-w-0 truncate text-[16px] font-bold">{p.name ?? "Utan namn"}</span>
+                          <span className="shrink-0 text-[14px] font-medium" style={{ color: C.text2 }}>
+                            {ROLE_LABEL[p.role]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className={last ? "mt-3" : ""}>
+                  Du loggas ut direkt och kan aldrig logga in på kontot igen.
+                </p>
+                <p className="mt-3">
+                  <strong style={{ color: C.ink }}>Det här tas bort:</strong> inloggning, e-post,
+                  telefon, adress, profilbild, närmast anhörig, egna ärenden och notiser. Pass som
+                  inte har börjat lämnas tillbaka.
+                </p>
+                <p className="mt-3">
+                  <strong style={{ color: C.ink }}>Det här finns kvar hos företaget:</strong> timmar
+                  och pass du har arbetat, med ditt namn, som underlag för lön och bokföring. Har du
+                  arbetat finns också personnummer, bankuppgifter och uppgifter om eget företag kvar
+                  tills administratören har markerat lönen som utbetald.
+                </p>
+              </>
+            )}
+          </div>
+
+          {error && <div className="pt-3"><SoftNotice tone="stop">{error}</SoftNotice></div>}
+
           <div className="mt-5 flex flex-col gap-[10px]">
-            <button
-              type="button"
-              onClick={() => void send()}
-              disabled={busy}
-              data-confirm-deletion
-              className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985] disabled:opacity-40"
-              style={{ background: C.stopBg, color: C.stopInk }}
-            >
-              {busy ? "Skickar…" : "Ja, skicka begäran"}
-            </button>
-            <SecondaryButton onClick={() => setAsking(false)} disabled={busy}>
-              Avbryt
-            </SecondaryButton>
+            {!alone && (
+              <DangerButton solid disabled={busy || (last && !heir)} onClick={() => void remove()}>
+                {busy ? "Raderar…" : last ? "Lämna över och radera mig" : "Ja, radera mitt konto"}
+              </DangerButton>
+            )}
+            <SecondaryButton onClick={close} disabled={busy}>{alone ? "Stäng" : "Avbryt"}</SecondaryButton>
           </div>
         </SoftDialog>
       )}

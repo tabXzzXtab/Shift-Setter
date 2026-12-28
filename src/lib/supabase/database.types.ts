@@ -82,39 +82,6 @@ export type Database = {
           },
         ]
       }
-      account_deletion_request: {
-        Row: {
-          account_id: string
-          requested_at: string
-          tenant_id: string
-        }
-        Insert: {
-          account_id: string
-          requested_at?: string
-          tenant_id: string
-        }
-        Update: {
-          account_id?: string
-          requested_at?: string
-          tenant_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "account_deletion_request_account_fkey"
-            columns: ["account_id", "tenant_id"]
-            isOneToOne: false
-            referencedRelation: "account"
-            referencedColumns: ["id", "tenant_id"]
-          },
-          {
-            foreignKeyName: "account_deletion_request_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenant"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       analytics_event: {
         Row: {
           client_at: string
@@ -1985,7 +1952,7 @@ export type Database = {
           clearing_number: string | null
           created_at: string
           deleted_at: string | null
-          email: string
+          email: string | null
           id: string
           late_marks: number
           name: string
@@ -2000,7 +1967,7 @@ export type Database = {
           clearing_number?: string | null
           created_at?: string
           deleted_at?: string | null
-          email: string
+          email?: string | null
           id?: string
           late_marks?: number
           name: string
@@ -2015,7 +1982,7 @@ export type Database = {
           clearing_number?: string | null
           created_at?: string
           deleted_at?: string | null
-          email?: string
+          email?: string | null
           id?: string
           late_marks?: number
           name?: string
@@ -2256,6 +2223,32 @@ export type Database = {
         }
         Relationships: []
       }
+      removed_account: {
+        Row: {
+          bankgiro: string | null
+          clearingnummer: string | null
+          deleted_at: string | null
+          f_skatt: boolean | null
+          foretagsnamn: string | null
+          id: string | null
+          kontonummer: string | null
+          momsreg: string | null
+          name: string | null
+          organisationsnummer: string | null
+          pay_details: boolean | null
+          personnummer: string | null
+          role: Database["public"]["Enums"]["app_role"] | null
+          worker_id: string | null
+        }
+        Relationships: []
+      }
+      worker_name: {
+        Row: {
+          id: string | null
+          name: string | null
+        }
+        Relationships: []
+      }
       worker_roster: {
         Row: {
           id: string | null
@@ -2340,6 +2333,7 @@ export type Database = {
         Returns: Json
       }
       cancel_shift: { Args: { p_tilldelning: string }; Returns: undefined }
+      clear_pay_details: { Args: { p_account: string }; Returns: undefined }
       clock_in: { Args: { p_tilldelning: string }; Returns: string }
       clock_out: { Args: { p_tilldelning: string }; Returns: string }
       uncancel_shift: { Args: { p_tilldelning: string }; Returns: undefined }
@@ -2385,6 +2379,7 @@ export type Database = {
       }
       decline_offer: { Args: { p_pass: string }; Returns: undefined }
       delete_account: { Args: { p_account: string }; Returns: string }
+      delete_my_account: { Args: never; Returns: string }
       delete_pass: { Args: { p_pass: string }; Returns: undefined }
       delete_project: {
         Args: { p_cancel_future?: boolean; p_project: string }
@@ -2410,6 +2405,18 @@ export type Database = {
           work_date: string
         }[]
       }
+      hand_over_and_delete_me: {
+        Args: { p_new_admin: string }
+        Returns: undefined
+      }
+      handover_candidates: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+          role: Database["public"]["Enums"]["app_role"]
+        }[]
+      }
       leader_replacement_options: {
         Args: { p_tilldelning: string }
         Returns: Json
@@ -2421,6 +2428,17 @@ export type Database = {
       make_worker_ansvarig: {
         Args: { p_tilldelning: string; p_worker: string }
         Returns: undefined
+      }
+      may_delete_account: {
+        Args: { p_account: string; p_new_admin?: string }
+        Returns: undefined
+      }
+      my_account_deletion: {
+        Args: never
+        Returns: {
+          company: string
+          last_admin: boolean
+        }[]
       }
       note_pin_attempt: { Args: { p_ip: string }; Returns: string }
       mark_notifications_read: {
@@ -2462,7 +2480,6 @@ export type Database = {
         Args: { p_tilldelning: string; p_worker: string }
         Returns: undefined
       }
-      request_account_deletion: { Args: never; Returns: string }
       swap_leaders: { Args: { p_a: string; p_b: string }; Returns: undefined }
       swap_partners: { Args: { p_tilldelning: string }; Returns: Json }
       stamp: {
@@ -2511,6 +2528,7 @@ export type Database = {
         | "day_approved"
         | "day_awaiting_review"
         | "account_deletion_requested"
+        | "account_deleted"
       offer_state: "offered" | "accepted" | "declined" | "withdrawn"
       release_reason:
         | "removed_by_leader"
@@ -2679,6 +2697,7 @@ export const Constants = {
         "day_approved",
         "day_awaiting_review",
         "account_deletion_requested",
+        "account_deleted",
       ],
       offer_state: ["offered", "accepted", "declined", "withdrawn"],
       release_reason: [

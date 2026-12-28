@@ -6612,117 +6612,354 @@ reset role;
 
 
 -- ============================================================================
--- RADERA MITT KONTO -- a request to the company's admins, not a deletion
+-- RADERA MITT KONTO -- 20261228200000
 --
--- request_account_deletion() files one row for the CALLER and tells every
--- active admin of the caller's own company. Driven as the real roles: the
--- table has no write policy at all, so the RPC is the only way in.
+-- Deleting an account removes access, never the work. w1 has history all over
+-- this suite, which is what makes w1 the right person to delete here.
 -- ============================================================================
+insert into public.push_token (token, account_id, platform)
+select 'delreq-admin-token', v, 'ios' from fx where k = 'admin';
+insert into public.push_token (token, account_id, platform)
+select 'erase-token', v, 'ios' from fx where k = 'w1';
+insert into public.profile (account_id, telefon, adress, stad, clearingnummer, kontonummer,
+                            anhorig_namn, anhorig_telefon, foretagsnamn, fakturaadress, avatar_path)
+select v, '070-1', 'Gatan 1', 'Lund', '8000', '123', 'Kim', '070-2', 'W Ett AB', 'Gatan 2', v || '/bild.webp'
+from fx where k = 'w1'
+on conflict (account_id) do update
+  set telefon = excluded.telefon, adress = excluded.adress, stad = excluded.stad,
+      clearingnummer = excluded.clearingnummer, kontonummer = excluded.kontonummer,
+      anhorig_namn = excluded.anhorig_namn, anhorig_telefon = excluded.anhorig_telefon,
+      foretagsnamn = excluded.foretagsnamn, fakturaadress = excluded.fakturaadress,
+      avatar_path = excluded.avatar_path;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+update public.worker set phone = '070-1', personnummer = '900101-0000', bank_number = '1', clearing_number = '2'
+where account_id = (select v from fx where k = 'w1');
+insert into public.personal_event (owner_id, title, event_date, all_day, colour)
+select v, 'Tandläkaren', app.stockholm_today(), true,
+       (select e.colour from public.personal_event e limit 1)
+from fx where k = 'w1';
 
-set local role authenticated;
-select pg_temp.act_as((select v from fx where k = 'w1'));
-select pg_temp.ok(
-  public.request_account_deletion() = 'sent',
-  'DELREQ.request_is_filed',
-  'an arbetare can ask, from inside the app, for their account to be deleted');
-reset role;
+-- One shift still ahead of w1: a person who is gone is not on next month's list.
+insert into public.pass (id, project_id, work_date, start_time, end_time, planned_hours, headcount, created_by)
+values ('ed000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-00000000000a',
+        app.stockholm_today() + 1234, '07:00', '16:00', 8, 1, (select v from fx where k = 'admin'));
+insert into public.tilldelning (pass_id, worker_id, source, work_date)
+select 'ed000000-0000-0000-0000-000000000001', w.id, 'manuell', app.stockholm_today() + 1234
+from public.worker w where w.account_id = (select v from fx where k = 'w1');
 
-select pg_temp.ok(
-  (select r.tenant_id = a.tenant_id
-   from public.account_deletion_request r
-   join public.account a on a.id = r.account_id
-   where r.account_id = (select v from fx where k = 'w1')),
-  'DELREQ.request_carries_the_accounts_tenant',
-  'the request belongs to the tenancy of the account it is about');
-
-select pg_temp.ok(
-  (select count(*) from public.notification
-   where account_id = (select v from fx where k = 'admin')
-     and kind = 'account_deletion_requested'
-     and payload ->> 'account_id' = (select v from fx where k = 'w1')::text) = 1,
-  'DELREQ.admins_are_told',
-  'the company''s admin gets one notification naming the account');
-
-select pg_temp.ok(
-  not exists (
-    select 1 from public.notification n
-    join public.account a on a.id = n.account_id
-    where n.kind = 'account_deletion_requested'
-      and n.payload ->> 'account_id' = (select v from fx where k = 'w1')::text
-      and a.role <> 'admin'),
-  'DELREQ.only_admins_are_told',
-  'no arbetare or arbetsledare is told that a colleague asked to be deleted');
-
-select pg_temp.ok(
-  not exists (
-    select 1 from public.notification n
-    where n.kind = 'account_deletion_requested'
-      and n.payload ->> 'account_id' = (select v from fx where k = 'w1')::text
-      and n.tenant_id <> (select tenant_id from public.account
-                          where id = (select v from fx where k = 'w1'))),
-  'DELREQ.another_company_is_not_told',
-  'an admin of another company never hears about this one''s request');
-
--- Asking twice is one request, and the admins are not woken twice.
-set local role authenticated;
-select pg_temp.act_as((select v from fx where k = 'w1'));
-select pg_temp.ok(
-  public.request_account_deletion() = 'already_sent',
-  'DELREQ.asking_twice_says_so',
-  'a second request is answered as already sent');
-reset role;
-select pg_temp.ok(
-  (select count(*) from public.notification
-   where kind = 'account_deletion_requested'
-     and payload ->> 'account_id' = (select v from fx where k = 'w1')::text
-     and account_id = (select v from fx where k = 'admin')) = 1,
-  'DELREQ.asking_twice_is_quiet',
-  'the second request tells nobody again');
-
--- Who reads it: the person, and their own company's admins. RLS filters,
--- it does not raise, so these assert on counts.
-set local role authenticated;
-select pg_temp.act_as((select v from fx where k = 'w1'));
-select pg_temp.ok(
-  (select count(*) from public.account_deletion_request) = 1,
-  'DELREQ.the_person_sees_their_own',
-  'the person who asked can see that they did');
-reset role;
+create temporary table shut_before as
+select w.id as worker_id, w.name,
+       (select count(*) from public.tilldelning t join public.pass p on p.id = t.pass_id
+         where t.worker_id = w.id and app.pass_start_at(p.work_date, p.start_time) <= now()) as past_rows,
+       (select coalesce(sum(t.confirmed_hours), 0) from public.tilldelning t where t.worker_id = w.id) as hours,
+       (select count(*) from public.stamp_event e join public.tilldelning t on t.id = e.tilldelning_id
+         where t.worker_id = w.id) as stamps
+from public.worker w where w.account_id = (select v from fx where k = 'w1');
+grant select on shut_before to public;
 
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'admin'));
-select pg_temp.ok(
-  (select count(*) from public.account_deletion_request
-   where account_id = (select v from fx where k = 'w1')) = 1,
-  'DELREQ.the_admin_sees_it',
-  'the company''s admin can see the request on the account');
+create temporary table totals_before as select project_id, hours from public.project_hours;
 reset role;
 
-set local role authenticated;
-select pg_temp.act_as((select v from fx where k = 'w2'));
-select pg_temp.ok(
-  (select count(*) from public.account_deletion_request) = 0,
-  'DELREQ.colleague_cannot_read',
-  'a colleague cannot see that somebody asked to be deleted');
-reset role;
+select pg_temp.ok((select past_rows > 0 and hours > 0 from shut_before),
+  'SHUT.fixture_has_history', 'w1 must have worked, or nothing below proves the hours survive');
 
-set local role authenticated;
-select pg_temp.act_as('77777777-7777-7777-7777-77777777777a');
+-- ---- nothing left of what was wrong ----------------------------------------
 select pg_temp.ok(
-  (select count(*) from public.account_deletion_request) = 0,
-  'DELREQ.another_company_admin_cannot_read',
-  'an admin of another company cannot see this company''s requests');
-reset role;
+  not exists (select 1 from pg_extension where extname = 'pg_cron'),
+  'SHUT.no_scheduled_job', 'nothing deletes an account on a timer');
+select pg_temp.ok(
+  not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname in ('public', 'app') and p.prosrc ~* 'delete\s+from\s+(only\s+)?public\.tenant\M')
+  and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'tenant' and cmd in ('ALL', 'DELETE')),
+  'SHUT.no_company_can_be_deleted', 'no function and no policy deletes a tenancy');
 
--- Nobody writes the table directly, not even about themselves: the RPC is
--- the only way in, and it can only ever name the caller.
+-- The face test further up left one behind. The app would have deleted it, and
+-- while it is there every refusal below would be the picture's, not the caller's.
+set local storage.allow_delete_query = 'true';
+delete from storage.objects where bucket_id = 'avatars' and name like (select v from fx where k = 'w1')::text || '/%';
+
+-- ---- who may ---------------------------------------------------------------
+select pg_temp.ok(
+  not has_function_privilege('authenticated', 'app.shut_account(uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'app.tell_admins_deleted(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.delete_my_account()', 'execute')
+  and not has_function_privilege('anon', 'public.hand_over_and_delete_me(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.clear_pay_details(uuid)', 'execute'),
+  'SHUT.internals_are_closed', 'the function that shuts an account must not be callable by a signed-in user');
+
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'w2'));
 select pg_temp.rejects($$
-  insert into public.account_deletion_request (account_id, tenant_id)
-  values ((select v from fx where k = 'leaderA'),
-          (select tenant_id from public.account where id = (select v from fx where k = 'w2')))
-$$, 'DELREQ.no_direct_write');
+  select public.delete_account((select v from fx where k = 'w1'))
+$$, 'SHUT.a_colleague_cannot');
+select pg_temp.act_as((select v from fx where k = 'leaderA'));
+select pg_temp.rejects($$
+  select public.delete_account((select v from fx where k = 'w1'))
+$$, 'SHUT.a_leader_cannot');
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777a');
+select pg_temp.rejects($$
+  select public.delete_account((select v from fx where k = 'w1'))
+$$, 'SHUT.another_companys_admin_cannot');
+
+-- ---- the picture first -----------------------------------------------------
+select pg_temp.act_as((select v from fx where k = 'w1'));
 reset role;
+savepoint picture;
+insert into storage.objects (bucket_id, name) select 'avatars', v || '/kvar.webp' from fx where k = 'w1';
+set local role authenticated;
+select pg_temp.rejects($$ select public.delete_my_account() $$, 'SHUT.the_picture_goes_first');
+reset role;
+rollback to savepoint picture;
+
+-- ---- the person does it, and it is done ------------------------------------
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w1'));
+select pg_temp.ok(public.delete_my_account() = 'avstangt',
+  'SHUT.acts_at_once', 'one press, by the person, with nobody approving it');
+select pg_temp.ok(
+  app.current_worker_id() is null and (select count(*) from public.my_shift) = 0
+  and (select count(*) from public.worker) = 0 and (select count(*) from public.profile) = 0,
+  'SHUT.the_old_session_reads_nothing', 'a token that has not run out yet opens nothing');
+select pg_temp.rejects($$
+  insert into storage.objects (bucket_id, name)
+  values ('avatars', (select v from fx where k = 'w1')::text || '/igen.webp')
+$$, 'SHUT.the_old_session_writes_no_picture');
+select pg_temp.act_as((select v from fx where k = 'w2'));
+select pg_temp.accepts($$
+  insert into storage.objects (bucket_id, name)
+  values ('avatars', (select v from fx where k = 'w2')::text || '/ny.webp')
+$$, 'SHUT.a_live_account_still_uploads');
+select pg_temp.rejects($$
+  insert into storage.objects (bucket_id, name)
+  values ('avatars', (select v from fx where k = 'w2')::text || '/mapp/gomd.webp')
+$$, 'SHUT.a_picture_cannot_hide_in_a_folder');
+reset role;
+
+select pg_temp.ok(
+  (select not a.active and a.deleted_at is not null from public.account a where a.id = (select v from fx where k = 'w1'))
+  and not exists (select 1 from auth.users where id = (select v from fx where k = 'w1')),
+  'SHUT.the_login_goes', 'the login is deleted, not merely banned');
+
+select pg_temp.ok(
+  (select w.email is null and w.phone is null and w.avatar_url is null
+   from public.worker w join shut_before b on b.worker_id = w.id)
+  and (select p.telefon is null and p.adress is null and p.stad is null and p.anhorig_namn is null
+          and p.anhorig_telefon is null and p.fakturaadress is null and p.avatar_path is null
+       from public.profile p where p.account_id = (select v from fx where k = 'w1')),
+  'SHUT.the_contact_details_go', 'no e-mail, phone, address, next of kin or picture is left');
+
+select pg_temp.ok(
+  not exists (select 1 from public.push_token     where account_id = (select v from fx where k = 'w1'))
+  and not exists (select 1 from public.notification where account_id = (select v from fx where k = 'w1'))
+  and not exists (select 1 from public.personal_event where owner_id = (select v from fx where k = 'w1')),
+  'SHUT.the_private_things_go', 'push tokens, notices and own ärenden are gone');
+
+select pg_temp.ok(
+  (select b.past_rows = (select count(*) from public.tilldelning t join public.pass p on p.id = t.pass_id
+                          where t.worker_id = b.worker_id and app.pass_start_at(p.work_date, p.start_time) <= now())
+      and b.hours = (select coalesce(sum(t.confirmed_hours), 0) from public.tilldelning t where t.worker_id = b.worker_id)
+      and b.stamps = (select count(*) from public.stamp_event e join public.tilldelning t on t.id = e.tilldelning_id
+                       where t.worker_id = b.worker_id)
+   from shut_before b),
+  'SHUT.the_work_remains', 'every shift worked, every confirmed hour and every stamp is still there');
+
+select pg_temp.ok(
+  (select t.released_at is not null from public.tilldelning t join shut_before b on b.worker_id = t.worker_id
+    where t.pass_id = 'ed000000-0000-0000-0000-000000000001'),
+  'SHUT.the_future_is_released', 'a shift not started yet is given back');
+
+select pg_temp.ok(not exists (select 1 from app.erasure),
+  'SHUT.no_marker_left', 'the marker that opens the guard must not outlive the act');
+
+-- ---- the name stays, and says so -------------------------------------------
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.ok(
+  (select n.name = b.name || ' (borttaget konto)' from public.worker_name n join shut_before b on b.worker_id = n.id),
+  'SHUT.the_name_stays_on_the_records', 'a record names who did the work, and that the account is gone');
+select pg_temp.ok(
+  not exists (select 1 from public.worker_roster r join shut_before b on b.worker_id = r.id),
+  'SHUT.nobody_can_pick_them', 'a deleted person is in no list of people to place');
+select pg_temp.ok(
+  not exists (select 1 from totals_before b full join public.project_hours h on h.project_id = b.project_id
+              where h.hours is distinct from b.hours),
+  'SHUT.the_project_total_is_unchanged', 'invariant 8: work done still counts');
+select pg_temp.ok(
+  not exists (select 1 from unnest(array['public.worker_name', 'public.removed_account']) v,
+                            unnest(array['insert', 'update', 'delete', 'truncate']) p,
+                            unnest(array['authenticated', 'anon']) r
+              where has_table_privilege(r, v, p)),
+  'SHUT.the_name_view_is_read_only', 'a view over one table can be written through, past RLS');
+
+-- ---- the pay details wait for an admin -------------------------------------
+select pg_temp.ok(
+  (select r.pay_details and r.personnummer = '900101-0000' and r.kontonummer = '123' and r.clearingnummer = '8000'
+          and r.foretagsnamn = 'W Ett AB'
+   from public.removed_account r where r.id = (select v from fx where k = 'w1')),
+  'SHUT.pay_details_are_kept', 'somebody with recorded hours can still be paid');
+select pg_temp.act_as((select v from fx where k = 'leaderA'));
+select pg_temp.ok((select count(*) from public.removed_account) = 0,
+  'SHUT.a_leader_reads_no_pay_details', 'removed_account is the admin''s');
+select pg_temp.rejects($$
+  select public.clear_pay_details((select v from fx where k = 'w1'))
+$$, 'SHUT.a_leader_cannot_clear_them');
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777a');
+select pg_temp.ok((select count(*) from public.removed_account) = 0
+  and not exists (select 1 from public.worker_name n join shut_before b on b.worker_id = n.id),
+  'SHUT.another_company_reads_nothing', 'neither the pay details nor the name crosses a tenancy');
+select pg_temp.rejects($$
+  select public.clear_pay_details((select v from fx where k = 'w1'))
+$$, 'SHUT.another_company_cannot_clear_them');
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.rejects($$
+  select public.clear_pay_details((select v from fx where k = 'w2'))
+$$, 'SHUT.a_live_account_keeps_its_details');
+select public.clear_pay_details((select v from fx where k = 'w1'));
+select pg_temp.ok(
+  (select not r.pay_details and r.personnummer is null and r.kontonummer is null and r.foretagsnamn is null
+   from public.removed_account r where r.id = (select v from fx where k = 'w1')),
+  'SHUT.pay_details_go_when_paid', 'one press clears every one of them');
+reset role;
+select pg_temp.ok(
+  (select b.hours = (select coalesce(sum(t.confirmed_hours), 0) from public.tilldelning t where t.worker_id = b.worker_id)
+   from shut_before b),
+  'SHUT.clearing_pay_keeps_the_hours', 'clearing the bank details touches no hours');
+
+-- ---- the other admins hear of it -------------------------------------------
+select pg_temp.ok(
+  (select count(*) from public.notification
+   where account_id = (select v from fx where k = 'admin') and kind = 'account_deleted'
+     and payload ->> 'account_id' = (select v from fx where k = 'w1')::text) = 1,
+  'SHUT.admins_are_told', 'the company''s admin gets one notice naming the person');
+select pg_temp.ok(
+  not exists (
+    select 1 from public.notification n join public.account a on a.id = n.account_id
+    where n.kind = 'account_deleted' and n.payload ->> 'account_id' = (select v from fx where k = 'w1')::text
+      and (a.role <> 'admin' or not a.active
+           or a.tenant_id <> (select tenant_id from public.account where id = (select v from fx where k = 'w1')))),
+  'SHUT.nobody_else_is_told', 'no colleague, no paused admin and no other company hears of it');
+
+-- Every push there is goes through this one function, and it failed in
+-- silence from the day it was written: its handler makes a warning of any
+-- error. So the assertion is on the call itself, waiting in pg_net's queue.
+select pg_temp.ok(
+  exists (select 1 from net.http_request_queue q
+           where q.url like '%/functions/v1/send-push'
+             and convert_from(q.body, 'UTF8') like '%har raderat sitt konto%'),
+  'SHUT.push_is_dispatched', 'the admin''s phone is actually rung');
+
+-- ---- the bank details of somebody not paid yet ------------------------------
+reset role;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+-- w2 clocked in and had the shift cancelled: no hours, and still owed some.
+savepoint unpaid;
+insert into public.pass (id, project_id, work_date, start_time, end_time, planned_hours, headcount, created_by)
+values ('ed000000-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-00000000000a',
+        app.stockholm_today() - 1234, '07:00', '16:00', 8, 2, (select v from fx where k = 'admin'));
+insert into fx (k, v) values ('avbruten', '55555555-5555-5555-5555-555555555561'), ('oanvand', '55555555-5555-5555-5555-555555555562');
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+select '00000000-0000-0000-0000-000000000000', v, 'authenticated', 'authenticated', k || '@suite.test', '', now(), now(), now(), '{}'::jsonb, '{}'::jsonb
+from fx where k in ('avbruten', 'oanvand');
+insert into public.account (id, role, active) select v, 'arbetare'::public.app_role, true from fx where k in ('avbruten', 'oanvand');
+insert into public.worker (account_id, name, email, personnummer) select v, initcap(k), k || '.w@suite.test', '900101-0001' from fx where k in ('avbruten', 'oanvand');
+insert into public.tilldelning (pass_id, worker_id, source, work_date, cancelled_at)
+select 'ed000000-0000-0000-0000-000000000002', w.id, 'manuell', app.stockholm_today() - 1234, now()
+from public.worker w join fx on fx.v = w.account_id where fx.k = 'avbruten';
+-- The other one was only ever on a shift that was given back.
+insert into public.tilldelning (pass_id, worker_id, source, work_date, released_at, released_reason)
+select 'ed000000-0000-0000-0000-000000000002', w.id, 'manuell', app.stockholm_today() - 1234, now(), 'account_paused'
+from public.worker w join fx on fx.v = w.account_id where fx.k = 'oanvand';
+set local role authenticated;
+select public.delete_account((select v from fx where k = 'avbruten'));
+select public.delete_account((select v from fx where k = 'oanvand'));
+reset role;
+select pg_temp.ok(
+  (select w.personnummer = '900101-0001' and w.deleted_at is not null from public.worker w join fx on fx.v = w.account_id where fx.k = 'avbruten'),
+  'SHUT.a_day_not_closed_keeps_pay_details', 'hours can still be given to a shift cancelled after they clocked in');
+select pg_temp.ok(
+  (select w.personnummer is null and w.deleted_at is not null from public.worker w join fx on fx.v = w.account_id where fx.k = 'oanvand'),
+  'SHUT.nothing_owed_keeps_nothing', 'with nothing to pay for, the personnummer goes at once');
+rollback to savepoint unpaid;
+
+-- ---- a leader who confirmed days deletes themselves -------------------------
+create temporary table leader_before as
+select w.name, (select count(*) from public.project_day pd where pd.confirmed_by = w.account_id) as days
+from public.worker w where w.account_id = (select v from fx where k = 'leaderA');
+grant select on leader_before to public;
+select pg_temp.ok((select days > 0 from leader_before), 'SHUT.fixture_leader_confirmed', 'leaderA must have confirmed a day');
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'leaderA'));
+select public.delete_my_account();
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.ok(
+  (select count(*) > 0 from public.day_history h, leader_before b where h.confirmed_by_name = b.name || ' (borttaget konto)')
+  and not exists (select 1 from public.day_history h, leader_before b where h.confirmed_by_name = b.name),
+  'SHUT.a_confirmation_keeps_its_name', 'Historik still says who confirmed the day');
+reset role;
+
+-- ============================================================================
+-- THE LAST ADMIN -- a company of its own, with one admin and two others
+-- ============================================================================
+insert into public.tenant (id, name, org_nr, account_type)
+values ('5050aaaa-0000-0000-0000-000000000000', 'Suite Solo AB', '556000-0505', 'sold');
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated',
+       mail, '', now(), now(), now(), '{}'::jsonb, jsonb_build_object('name', nm)
+from (values ('5050aaaa-0000-0000-0000-00000000000a'::uuid, 'soloadmin@suite.test', 'Solo Admin'),
+             ('5050aaaa-0000-0000-0000-00000000000b'::uuid, 'soloworker@suite.test', 'Solo Arbetare'),
+             ('5050aaaa-0000-0000-0000-00000000000c'::uuid, 'solopaused@suite.test', 'Solo Pausad')) v(id, mail, nm);
+insert into public.account (id, role, active, tenant_id) values
+  ('5050aaaa-0000-0000-0000-00000000000a', 'admin', true, '5050aaaa-0000-0000-0000-000000000000'),
+  ('5050aaaa-0000-0000-0000-00000000000b', 'arbetare', true, '5050aaaa-0000-0000-0000-000000000000'),
+  ('5050aaaa-0000-0000-0000-00000000000c', 'arbetare', false, '5050aaaa-0000-0000-0000-000000000000');
+insert into public.worker (id, account_id, name, email) values
+  ('5050aaaa-0000-0000-0000-0000000000b1', '5050aaaa-0000-0000-0000-00000000000b', 'Solo Arbetare', 'soloworker@suite.test'),
+  ('5050aaaa-0000-0000-0000-0000000000c1', '5050aaaa-0000-0000-0000-00000000000c', 'Solo Pausad', 'solopaused@suite.test');
+-- The admin has a history and no worker row: their name is on the login alone.
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000a');
+insert into public.project (id, tenant_id, name, site_address, start_date, bestallare_bolag, bestallare_orgnr, bestallare_address, created_by)
+values ('5050aaaa-0000-0000-0000-0000000000d1', '5050aaaa-0000-0000-0000-000000000000', 'Solo', 'Gatan 1',
+        app.stockholm_today() - 30, 'B', '1', 'A', '5050aaaa-0000-0000-0000-00000000000a');
+
+set local role authenticated;
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000a');
+select pg_temp.ok((select last_admin and company = 'Suite Solo AB' from public.my_account_deletion()),
+  'SOLO.the_screen_knows', 'the last admin is told so before pressing anything');
+select pg_temp.rejects($$ select public.delete_my_account() $$, 'SOLO.the_last_admin_appoints_first');
+select pg_temp.ok(
+  (select array_agg(c.id) = array['5050aaaa-0000-0000-0000-00000000000b'::uuid] from public.handover_candidates() c),
+  'SOLO.candidates_are_the_companys_own', 'only their own active people can take over');
+select pg_temp.rejects($$
+  select public.hand_over_and_delete_me((select v from fx where k = 'w2'))
+$$, 'SOLO.cannot_hand_over_to_another_company');
+select pg_temp.rejects($$
+  select public.hand_over_and_delete_me('5050aaaa-0000-0000-0000-00000000000c')
+$$, 'SOLO.cannot_hand_over_to_a_paused_account');
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000b');
+select pg_temp.rejects($$
+  select public.hand_over_and_delete_me('5050aaaa-0000-0000-0000-00000000000b')
+$$, 'SOLO.an_arbetare_cannot_take_over');
+
+-- A paused account may delete itself, from the only screen it has. This one
+-- has no history, so nothing at all is left.
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000c');
+select pg_temp.ok(public.delete_my_account() = 'raderat',
+  'SOLO.a_paused_account_can_go', 'paused is not a reason to be kept');
+
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000a');
+select public.hand_over_and_delete_me('5050aaaa-0000-0000-0000-00000000000b');
+reset role;
+select pg_temp.ok(
+  (select role = 'admin' and active from public.account where id = '5050aaaa-0000-0000-0000-00000000000b')
+  and not exists (select 1 from auth.users where id = '5050aaaa-0000-0000-0000-00000000000a')
+  and not exists (select 1 from public.account where id = '5050aaaa-0000-0000-0000-00000000000a' and deleted_at is null),
+  'SOLO.handing_over_works', 'the new admin is in place and the old one is gone, in one act');
+select pg_temp.ok(
+  (select w.name = 'Solo Admin' and w.deleted_at is not null and w.personnummer is null
+   from public.worker w where w.account_id = '5050aaaa-0000-0000-0000-00000000000a'),
+  'SOLO.the_name_outlives_the_login', 'a name that was only on the login is written down first');
 
 select pg_temp.ok(true, 'SUITE.complete', 'every assertion passed');

@@ -369,7 +369,7 @@ function Historik() {
         .in("pass_id", (passes ?? []).map((p) => p.id))
         .is("released_at", null);
 
-      const { data: roster } = await sb.from("worker_roster").select("id, name");
+      const { data: roster } = await sb.from("worker_name").select("id, name");
 
       const { data: log } = await sb
         .from("day_review")

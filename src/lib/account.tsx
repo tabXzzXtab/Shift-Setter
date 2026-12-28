@@ -6,6 +6,12 @@ import { useAuth } from "./supabase/auth";
 
 export type Role = "admin" | "arbetsledare" | "arbetare";
 
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: "Admin",
+  arbetsledare: "Arbetsledare",
+  arbetare: "Arbetare",
+};
+
 export type Account = {
   id: string;
   role: Role;

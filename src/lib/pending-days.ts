@@ -176,7 +176,7 @@ export async function pendingSummaries(limit?: number): Promise<PendingSummary[]
       .in("pass_id", passIds)
       .is("released_at", null)
       .is("cancelled_at", null),
-    sb.from("worker_roster").select("id, name"),
+    sb.from("worker_name").select("id, name"),
   ]);
 
   const names = new Map((roster ?? []).map((w) => [w.id, w.name ?? ""]));

@@ -467,20 +467,38 @@ So an account-less worker cannot exist, and no policy needs to handle one.
 
 The one account this cannot touch is the last active admin, which invariant 11 refuses to pause at all.
 
-**Removing an account** is two acts, and the FOREIGN KEYS choose between them rather than the caller. `public.delete_account()` attempts the erase and catches `foreign_key_violation`:
+**Deleting an account removes access, never the work** (owner, 2026-12-28; App Store 5.1.1(v)). It takes effect at once, whoever does it. `app.shut_account()` does all of it in one transaction, and the FOREIGN KEYS choose between two endings:
 
-- **An account nothing points at is genuinely deleted** — created by mistake, never worked, never confirmed, never created a project. Its worker row goes with it, and förval, offers and blocks cascade away behind it. Nothing is lost because nothing happened.
-- **An account with history is shut down instead.** `worker.deleted_at` is set (invariant 8 — their shifts now count nowhere, in every read) and the account is marked removed and inactive. The row survives, because invariant 3 wants the hours on a confirmed day to keep the name that confirmed them, and a document that names who confirmed a day cannot name a row that has been erased.
+- **Nothing in the records points at the account** — created by mistake, never worked: every row goes ('raderat').
+- **It has history** ('avstangt'): the rows stay, under the person's name.
 
-Asking the constraint rather than enumerating the twelve columns that reference `account(id)` is deliberate: an enumeration would be correct today and wrong the first time a thirteenth is added.
+| | |
+|---|---|
+| Kept, under the name, marked "(borttaget konto)" | shifts, assignments, stamps, confirmed hours, confirmations, Arbetsdagbok rows. They count in project totals (invariant 8) |
+| Removed | the login (deleted, not banned), e-mail, phone, address, next of kin, profile picture, push tokens, notices, own ärenden, förval, offers, project memberships |
+| Kept until an admin says the pay has gone out | personnummer, clearing and account number, bankgiro, and the firm's name and numbers for somebody who invoices. Only for a person with confirmed hours, or with a shift on a day that is not closed yet, one cancelled after they clocked in included; otherwise removed with the rest |
+| Released | shifts not started, refilled exactly as a pause does it. A shift already running stays |
 
-Setting `active = false` is what does the work on the second path. It fires the pause cascade above, and `app.current_role()` ends in `and a.active`, so a removed account resolves to NULL from the next request and gotcha 3 turns every helper false. **Removal implies pause, and pause was already understood by every roster, tier walk and picker** — none of them needed teaching about removal.
+The app does not record what has been paid, so nothing works it out: the admin presses **Lön utbetald, ta bort bankuppgifter** under Borttagna konton on Hitta ett konto (`clear_pay_details()`). `removed_account` is what that list reads, admin only.
 
-**Invariant 11 needs nothing new.** `app.tg_last_admin_guard()` is already `before update or delete on public.account` and already handles `TG_OP = 'DELETE'`; both paths go through it. An admin also cannot remove *themselves*, which means the guard is unreachable through this route — the remover is by definition an active admin, so one always remains.
+| Who | How |
+|---|---|
+| Arbetare, arbetsledare, an admin with a colleague admin | Radera mitt konto, one confirmation (`delete_my_account`). The other admins are told in the feed and by push; nobody approves it |
+| A paused account, or one in a company whose time has run out | the same, from the only screen they can see |
+| An admin, for somebody else in their own company | Hitta ett konto, Ta bort (`delete_account`) |
+| The company's last admin | picks an active colleague, who is made admin and the caller deleted in one act (`hand_over_and_delete_me`) |
+
+**Pictures go first.** SQL may not delete a storage object, so the app asks `may_delete_account()` first (the same function the deletion itself runs, so a refusal costs nobody their picture), deletes the picture, and then calls the database, which refuses while one is left. A failure leaves the account as it was. A session that outlives its login cannot upload a new one: the storage policies ask whether the account still exists.
+
+**The name.** `worker_name` is who a record NAMES and includes the deleted, marked; `worker_roster` is who can be PICKED and does not. An account that never had a worker row gets one, already deleted, because its name was on the login alone.
+
+`account.id` is not a foreign key to `auth.users`, so a record can outlive its login. Two triggers keep what the key was for: an account is born with a login, and deleting a login takes a live account with it. Deletions in one company run one at a time, so two admins leaving at the same moment cannot each count the other as the one who stays.
+
+Asking the constraint rather than enumerating the columns that reference `account(id)` is deliberate: an enumeration would be correct today and wrong the first time another is added.
 
 `account.deleted_at` is filtered in `account_directory`, **not in a policy**: a SELECT policy carrying `deleted_at is null` makes the row fail its own policy the instant the column is set (gotcha 1, the wall `public.delete_pass()` was built against).
 
-The auth side — deleting the login, or banning it — is the `delete-account` Edge Function, because `auth.users` needs the service-role key and can never be reached from a static bundle. The **decision** is not made there; the database makes it and returns which act it performed, so the dialog can say which one happened.
+Two triggers let a deletion past by one test, `app.being_erased()`, against a row that only `shut_account()` writes and that never outlives its transaction: the one that keeps a worker's e-mail the admin's to change, and the pause cascade, which has already been carried out.
 
 **Pass (the shift)**
 Project, date, start time, end time, planned hours, headcount. A pass is a *demand for people*, not a person's work. One pass with headcount 3 is one row, not three.
@@ -508,7 +526,7 @@ The stage is a separate axis from `confirmed_via`, which records the *route by w
 Worker plus date, marked can-work or can't-work. Not tied to a project or a shift. Writes nothing anywhere until a leader creates a shift on that day.
 
 **Papperskorgen (trash)**
-Soft delete with a retention window, then a purge. A project or worker in the bin makes its shifts and assignments count nowhere — not in totals, not in the calendar, not in the Arbetsdagbok. Restoring brings the hours back.
+Soft delete with a retention window, then a purge. A project in the bin makes its shifts and assignments count nowhere — not in totals, not in the calendar, not in the Arbetsdagbok. A person's work still counts after their account is deleted (invariant 8). Restoring brings the hours back.
 
 ---
 
@@ -773,7 +791,7 @@ That block is the entire enforcement mechanism. The admin needs the document; on
 5. **Confirmation is final at each stage.** A leader cannot edit a day after confirming it — stage 1 is final for them. The day is not finished until the admin approves it: stage 2 may edit and approve, or reject it back to the leader, which is the only thing that reopens a day. Once `admin_confirmed`, nothing edits it. One wall became two, and the leader still cannot climb back over the first.
 6. **The Arbetsdagbok cannot generate with any cell empty** — not shifts, not the "Vad Vi Gjorde" text, not the beställare fields.
 7. **Every field the document needs is captured and validated at project creation.**
-8. **Deleted projects and workers make their shifts count nowhere** — every read, no exceptions.
+8. **Deleted projects, and workers removed without history, count nowhere.** An account deleted by its owner or an admin keeps its recorded work, which still counts.
 9. **Dates are Stockholm-anchored.** Month windows half-open. A shift must never file under the wrong month because UTC midnight hasn't arrived yet.
 10. **A worker sees their hours only once an Arbetsdagbok covering that date has been generated,** and the number shown is exactly what was filed. Confirmation alone is not enough: a confirmed day can still be edited at stage two, and a number that shrinks when someone corrects it is worse than no number. Until the document exists the worker is told which of the two states applies — not confirmed yet, or confirmed and waiting to be filed — rather than being shown a blank.
 11. **The last active admin cannot be removed, demoted, or paused.** Admin is the only role that can change a role, so admin is the one whose disappearance is unrecoverable: otherwise nobody can promote anyone back and the system needs direct database access to recover. Leaders are not scarce in this sense — the guard counts active admins, and it does not protect the last arbetsledare.
@@ -1055,7 +1073,7 @@ deliberately, and nothing does it for you.
 - **What a new person is sent.** The login text from onboarding, Ny arbetare and Ny arbetare (flera), and its CSV, gives the urkoll.se link as the only way in until the app is released; the CSV has an App column, blank until then, beside Webb. `APP_LINE` in `src/lib/native.ts` is the one switch: once set, every text says to download UrKoll from the App Store and keeps urkoll.se as the web alternative.
 - **Reminders on an ärende.** `personal_event.reminder_minutes` holds one of five choices — none (NULL), at the time (0), 15 min, 1 hour, 1 day — and a check constraint refuses anything else. An all-day ärende counts back from 08:00. The database sends nothing: the OWNER's phone schedules a local notification when the ärende is saved, cancels it when it is deleted, and on every start reconciles its pending reminders with the owner's future ärenden, so one saved on the website still buzzes. The notification permission is asked the first time somebody picks a reminder, never at app start. Viewers are never reminded. On the web the choice is stored and nothing else happens.
 - **No browser feel.** Pinch-zoom and double-tap zoom are off everywhere (viewport meta and `touch-action`), every input is at least 16px, and text is not rescaled on rotation. In the shell, a link to another site opens in the system browser sheet (`@capacitor/browser`), never inside the app's WebView.
-- **Radera mitt konto** (App Store 5.1.1(v)). On your own Profil, a button and a confirmation file a REQUEST, not a deletion: `public.request_account_deletion()` writes one `account_deletion_request` row for the caller — the only way in, as the table has no write policy — and notifies every active admin of the caller's own company (`account_deletion_requested`, in the feed and by push). The admin removes the account from Alla Konton through `delete_account()` as for anybody else, which keeps history and protects the last admin. Asking twice is one request and wakes nobody twice. The person and their company's admins can read the request; a colleague and another company cannot. A company's only admin is told there is nobody else to remove them.
+- **Radera mitt konto** (App Store 5.1.1(v)). At the foot of your own Profil, on "Kontot är inte aktivt" and on "Provperioden är slut", so that no account is without it. The dialog says that access ends now, what is removed, and what stays with the company and why. The rules are under "Deleting an account".
 - **Operator screens do not exist in the app.** `/onboarding` (free periods, "ska betala", invoice e-mail) and `/super` (tenancies and their expiry) send the native shell home (`RouteGuard`, `hiddenInNative`). On the website both are unchanged.
 - **The Arbetsdagbok PDF in the app.** The WebView cannot follow a download link, so in the shell "Ladda ner PDF" writes the file to the app's cache (`@capacitor/filesystem`) and opens the system share sheet on it (`@capacitor/share`) — Spara i Filer, Mail, AirDrop. Dela beside the file name reopens the sheet on the same file. The web keeps its download unchanged. The CSV of new logins on Ny arbetare (flera) works the same way.
 - **Privacy manifest** (`ios/App/App/PrivacyInfo.xcprivacy`). No tracking. One required-reason API: file timestamps (C617.1), from `@capacitor/filesystem`. Declares name, e-mail, phone, address, profile picture, bank details, shifts and hours, emergency contact and company details (linked, app functionality), and screen analytics (not linked). Location is NOT declared: the position read at Stämpla In is compared with the site on the device and never sent or stored. It must be kept in step with the App Store Connect privacy labels.

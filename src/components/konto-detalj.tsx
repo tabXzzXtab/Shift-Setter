@@ -6,10 +6,10 @@ import {
 } from "@/components/soft";
 import { CardTitle } from "@/components/card-title";
 import { getSupabase } from "@/lib/supabase/client";
-import { useAccount, type Role } from "@/lib/account";
+import { useAccount, ROLE_LABEL, type Role } from "@/lib/account";
 import { removeAvatar, signAvatar, uploadAvatar } from "@/lib/avatar";
 import { fel } from "@/lib/fel";
-import { RaderaKonto } from "@/components/radera-konto";
+import { RaderaMittKonto } from "@/components/radera-konto";
 
 /**
  * ETT konto, hela vägen -- identity, role, personal details and the face.
@@ -36,11 +36,6 @@ import { RaderaKonto } from "@/components/radera-konto";
  * what happens. This only declines to draw what nobody could save.
  */
 
-const ROLE_LABEL: Record<Role, string> = {
-  admin: "Admin",
-  arbetsledare: "Arbetsledare",
-  arbetare: "Arbetare",
-};
 
 /**
  * The handoff's three titled cards. `flex` is how wide a field sits when two
@@ -501,11 +496,9 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
         )}
       </div>
 
-      {/* Radera mitt konto on your own account (App Store 5.1.1(v)); on
-          somebody else's, the admin is shown that they asked. */}
-      {target && (
-        <RaderaKonto accountId={target} isSelf={isSelf} isAdmin={isAdmin} name={row.name} />
-      )}
+      {/* On your own account only (App Store 5.1.1(v)). Somebody else's is
+          deleted from Alla Konton. */}
+      {isSelf && <RaderaMittKonto />}
 
       {/* Pausing is the last thing on the screen and nowhere near Spara. It is
           not an edit to this person's details -- it takes every shift they have

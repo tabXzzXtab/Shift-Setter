@@ -1,5 +1,6 @@
 "use client";
 
+import { RaderaMittKonto } from "@/components/radera-konto";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAccount } from "@/lib/account";
@@ -93,6 +94,8 @@ export function Home() {
           </EmptyState>
           <SignOut />
         </div>
+        {/* A paused account is still an account, and can still be deleted. */}
+        <RaderaMittKonto />
       </SoftScreen>
     );
   }

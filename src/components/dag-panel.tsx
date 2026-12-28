@@ -197,7 +197,7 @@ export function DagPanel({ date, heading = true, project }: {
             .in("pass_id", ids).is("released_at", null)
         : { data: [] };
 
-      const { data: roster } = await sb.from("worker_roster").select("id, name");
+      const { data: roster } = await sb.from("worker_name").select("id, name");
       const names = new Map((roster ?? []).map((w) => [w.id, w.name ?? ""]));
 
       if (!active) return;

@@ -85,6 +85,12 @@ select line from (
     from information_schema.role_table_grants
    where table_schema = 'public' and grantee in ('anon','authenticated')
 
+  -- The extensions. pg_cron is the one that matters: nothing here runs on a
+  -- timer, and this is where somebody turning it on would show.
+  union all
+  select 13, format('extension %s', extname)
+    from pg_extension
+
   -- A VIEW'S BODY, WHICH NOTHING ABOVE RECORDS. Section 2 collects a view's
   -- COLUMNS, so until this existed a view could have its WHERE clause rewritten
   -- and db:check reported no drift -- which is exactly what happened when six

@@ -260,7 +260,7 @@ function Bekrafta({ askedProject, askedDate }: { askedProject: string | null; as
         return;
       }
 
-      const { data: roster } = await sb.from("worker_roster").select("id, name");
+      const { data: roster } = await sb.from("worker_name").select("id, name");
       if (!active) return;
       const names = new Map((roster ?? []).map((w) => [w.id, w.name ?? ""]));
 
