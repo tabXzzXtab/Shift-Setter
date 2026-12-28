@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { C, EmptyState, SHADOW, SoftNotice } from "./soft";
 import { HANDELSE_COLUMNS, whenLine, type Handelse } from "./handelse";
 import { getSupabase } from "@/lib/supabase/client";
-import { hhmm, stockholmToday } from "@/lib/dates";
-import { useMonthColour } from "@/lib/project-palette";
+import { addDays, hhmm, stockholmToday } from "@/lib/dates";
+import { peek, remember } from "@/lib/cache";
+import { useAuth } from "@/lib/supabase/auth";
 import { fel } from "@/lib/fel";
 
 /**
@@ -15,8 +16,9 @@ import { fel } from "@/lib/fel";
  * Calendar day view, in this design's language.
  *
  * NO CARDS INSIDE CARDS. The timeline sits on the ground; a block is the only
- * surface, white with the flat shadow and a bar in its project's calendar
- * colour. A pass block says the project, the times and how full it is; tapping
+ * surface, white with the flat shadow and a bar in the brand orange (owner,
+ * 2026-12-28; the site's name is on the block, so the bar need not say which).
+ * A pass block says the project, the times and how full it is; tapping
  * it opens that project's day (DagPanel scoped to it), where everything that
  * acts on a pass lives. An ärende block opens the ärende.
  *
@@ -91,6 +93,89 @@ function place(items: Item[]): Placed[] {
   return out;
 }
 
+/** Everything one day draws. */
+type Day = {
+  passes: PassItem[];
+  allDay: Handelse[];
+  timed: ArendeItem[];
+  cancelled: { project_name: string; n: number }[];
+};
+
+const arenden = (events: Handelse[]) => ({
+  allDay: events.filter((e) => e.all_day),
+  timed: events.filter((e) => !e.all_day).map((e) => ({
+    kind: "arende" as const, id: e.id, title: e.title, colour: e.colour,
+    start: minutes(e.start_time),
+    end: Math.max(minutes(e.end_time), minutes(e.start_time) + 15),
+    when: whenLine(e),
+  })),
+});
+
+/** The times both kinds of row share, past midnight included. */
+const span = (r: { start_time: string | null; end_time: string | null }) => {
+  const start = minutes(r.start_time);
+  let end = minutes(r.end_time);
+  const overnight = end <= start;
+  if (overnight) end += 24 * 60;
+  return { start, end, overnight, startLabel: hhmm(r.start_time), endLabel: hhmm(r.end_time) };
+};
+
+async function readDay(date: string, readOnly: boolean): Promise<Day> {
+  const sb = getSupabase();
+  const events = sb.from("personal_event").select(HANDELSE_COLUMNS).eq("event_date", date);
+
+  if (readOnly) {
+    const [{ data: mine, error }, { data: evs }] = await Promise.all([
+      sb.from("my_shift").select("id, project_id, project_name, site_address, start_time, end_time")
+        .eq("work_date", date).order("start_time"),
+      events,
+    ]);
+    if (error) throw new Error(fel(error, "Kunde inte läsa dina pass. Ladda om sidan."));
+    return {
+      passes: (mine ?? []).map((r) => ({
+        kind: "pass" as const, id: r.id ?? "", project_id: r.project_id ?? "",
+        project_name: r.project_name ?? "Projekt", ...span(r),
+        booked: 0, headcount: 0, site: r.site_address ?? undefined,
+      })),
+      ...arenden((evs ?? []) as Handelse[]),
+      cancelled: [],
+    };
+  }
+
+  // The people come with the pass, so a day is one round trip and not two.
+  const [{ data: rows, error }, { data: evs }, { data: off }] = await Promise.all([
+    sb.from("pass")
+      .select("id, project_id, start_time, end_time, headcount, project!pass_project_id_fkey(name), tilldelning!tilldelning_pass_id_fkey(source, released_at)")
+      .eq("work_date", date)
+      .is("deleted_at", null)
+      .order("start_time"),
+    events,
+    sb.from("cancelled_day").select("project_name, cancelled_passes").eq("work_date", date),
+  ]);
+  if (error) throw new Error(fel(error, "Kunde inte läsa dagens pass. Ladda om sidan."));
+
+  return {
+    passes: (rows ?? []).map((r) => ({
+      kind: "pass" as const,
+      id: r.id,
+      project_id: r.project_id,
+      project_name: (r.project as { name: string } | null)?.name ?? "Projekt",
+      ...span(r),
+      // The arbetsledare is placed, never a slot the pass asked for (4b).
+      booked: r.tilldelning.filter((t) => !t.released_at && t.source !== "ledare").length,
+      headcount: r.headcount,
+    })),
+    ...arenden((evs ?? []) as Handelse[]),
+    // A day with nothing on it may be a day somebody emptied: say so, as the
+    // day page always has, rather than drawing it as a quiet one.
+    cancelled: (rows ?? []).length > 0 ? [] : (off ?? []).map((c) => ({
+      project_name: c.project_name ?? "Projekt", n: c.cancelled_passes ?? 0,
+    })),
+  };
+}
+
+const dayKey = (uid: string | undefined, readOnly: boolean, date: string) => `day|${uid}|${readOnly}|${date}`;
+
 export function DayTimeline({ date, from, readOnly = false }: {
   date: string;
   from: string;
@@ -98,11 +183,11 @@ export function DayTimeline({ date, from, readOnly = false }: {
    *  nothing -- there is nothing on a pass for them to act on. */
   readOnly?: boolean;
 }) {
-  const colourOf = useMonthColour(date.slice(0, 7));
-  const [passes, setPasses] = useState<PassItem[] | null>(null);
-  const [allDay, setAllDay] = useState<Handelse[]>([]);
-  const [timed, setTimed] = useState<ArendeItem[]>([]);
-  const [cancelled, setCancelled] = useState<{ project_name: string; n: number }[]>([]);
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  // Keyed by date on the day page, so a new day is a fresh mount. It opens on
+  // what was last read for that day, and is read again either way.
+  const [day, setDay] = useState<Day | null>(() => peek<Day>(dayKey(uid, readOnly, date)) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -112,114 +197,27 @@ export function DayTimeline({ date, from, readOnly = false }: {
   }, []);
 
   useEffect(() => {
-    // No reset here: the day page keys this component by date, so a new day
-    // is a fresh mount that starts at "Laddar…".
     let live = true;
     void (async () => {
-      const sb = getSupabase();
-
-      if (readOnly) {
-        const [{ data: mine, error: mErr }, { data: events }] = await Promise.all([
-          sb.from("my_shift").select("id, project_id, project_name, site_address, start_time, end_time")
-            .eq("work_date", date).order("start_time"),
-          sb.from("personal_event").select(HANDELSE_COLUMNS).eq("event_date", date),
-        ]);
+      try {
+        const read = await remember(dayKey(uid, readOnly, date), () => readDay(date, readOnly));
         if (!live) return;
-        if (mErr) { setError(fel(mErr, "Kunde inte läsa dina pass. Ladda om sidan.")); setPasses([]); return; }
-        setPasses((mine ?? []).map((r) => {
-          const start = minutes(r.start_time);
-          let end = minutes(r.end_time);
-          const overnight = end <= start;
-          if (overnight) end += 24 * 60;
-          return {
-            kind: "pass" as const, id: r.id ?? "", project_id: r.project_id ?? "",
-            project_name: r.project_name ?? "Projekt", start, end,
-            startLabel: hhmm(r.start_time), endLabel: hhmm(r.end_time), overnight,
-            booked: 0, headcount: 0, site: r.site_address ?? undefined,
-          };
-        }));
-        const evs = (events ?? []) as Handelse[];
-        setAllDay(evs.filter((e) => e.all_day));
-        setTimed(evs.filter((e) => !e.all_day).map((e) => ({
-          kind: "arende" as const, id: e.id, title: e.title, colour: e.colour,
-          start: minutes(e.start_time),
-          end: Math.max(minutes(e.end_time), minutes(e.start_time) + 15),
-          when: whenLine(e),
-        })));
+        setDay(read);
         setError(null);
-        return;
+        // The days a swipe reaches next, once this one is on screen.
+        for (const d of [addDays(date, 1), addDays(date, -1)]) {
+          if (peek(dayKey(uid, readOnly, d))) continue;
+          void remember(dayKey(uid, readOnly, d), () => readDay(d, readOnly)).catch(() => {});
+        }
+      } catch (e) {
+        if (live) setError((e as Error).message);
       }
-
-      const [{ data: rows, error: pErr }, { data: events }] = await Promise.all([
-        sb.from("pass")
-          .select("id, project_id, start_time, end_time, headcount, project!pass_project_id_fkey(name)")
-          .eq("work_date", date)
-          .is("deleted_at", null)
-          .order("start_time"),
-        sb.from("personal_event").select(HANDELSE_COLUMNS).eq("event_date", date),
-      ]);
-      if (!live) return;
-      if (pErr) {
-        setError(fel(pErr, "Kunde inte läsa dagens pass. Ladda om sidan."));
-        setPasses([]);
-        return;
-      }
-
-      const ids = (rows ?? []).map((r) => r.id);
-      const { data: people } = ids.length
-        ? await sb.from("tilldelning").select("pass_id, source").in("pass_id", ids).is("released_at", null)
-        : { data: [] };
-
-      // A day with nothing on it may be a day somebody emptied: say so, as
-      // the day page always has, rather than drawing it as a quiet one.
-      let off: { project_name: string; n: number }[] = [];
-      if ((rows ?? []).length === 0) {
-        const { data } = await sb.from("cancelled_day")
-          .select("project_name, cancelled_passes").eq("work_date", date);
-        off = (data ?? []).map((c) => ({ project_name: c.project_name ?? "Projekt", n: c.cancelled_passes ?? 0 }));
-      }
-      if (!live) return;
-
-      setPasses((rows ?? []).map((r) => {
-        const start = minutes(r.start_time);
-        let end = minutes(r.end_time);
-        const overnight = end <= start;
-        if (overnight) end += 24 * 60;
-        return {
-          kind: "pass" as const,
-          id: r.id,
-          project_id: r.project_id,
-          project_name: (r.project as { name: string } | null)?.name ?? "Projekt",
-          start,
-          end,
-          startLabel: hhmm(r.start_time),
-          endLabel: hhmm(r.end_time),
-          overnight,
-          // The arbetsledare is placed, never a slot the pass asked for (4b).
-          booked: (people ?? []).filter((p) => p.pass_id === r.id && p.source !== "ledare").length,
-          headcount: r.headcount,
-        };
-      }));
-      const evs = (events ?? []) as Handelse[];
-      setAllDay(evs.filter((e) => e.all_day));
-      setTimed(evs.filter((e) => !e.all_day).map((e) => ({
-        kind: "arende" as const,
-        id: e.id,
-        title: e.title,
-        colour: e.colour,
-        start: minutes(e.start_time),
-        end: Math.max(minutes(e.end_time), minutes(e.start_time) + 15),
-        when: whenLine(e),
-      })));
-      setCancelled(off);
-      setError(null);
     })();
     return () => { live = false; };
-  }, [date, readOnly]);
+  }, [uid, date, readOnly]);
 
-  if (passes === null) {
-    return <p className="px-5 pt-2 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>;
-  }
+  // Until the first answer the hours are drawn empty, where they will stand.
+  const { passes, allDay, timed, cancelled } = day ?? { passes: [], allDay: [], timed: [], cancelled: [] };
 
   const items: Item[] = [...passes, ...timed];
   const today = date === stockholmToday();
@@ -238,10 +236,10 @@ export function DayTimeline({ date, from, readOnly = false }: {
   const placed = place(items);
   const encoded = encodeURIComponent(from);
 
-  const nothing = items.length === 0 && allDay.length === 0;
+  const nothing = day !== null && items.length === 0 && allDay.length === 0;
 
   return (
-    <div data-day-timeline={date}>
+    <div data-day-timeline={date} aria-busy={day === null && !error}>
       {error && <div className="px-4 pb-[10px]"><SoftNotice tone="stop">{error}</SoftNotice></div>}
 
       {cancelled.length > 0 && (
@@ -316,7 +314,6 @@ export function DayTimeline({ date, from, readOnly = false }: {
             width: `calc((100% - ${GUTTER}px) / ${it.lanes} - 4px)`,
           };
           if (it.kind === "pass" && readOnly) {
-            const colour = colourOf(it.project_id) ?? C.accent;
             return (
               <div
                 key={`p-${it.id}`}
@@ -325,7 +322,7 @@ export function DayTimeline({ date, from, readOnly = false }: {
                 className="absolute z-[1] flex overflow-hidden rounded-[10px]"
                 style={{ ...style, background: C.surface, boxShadow: SHADOW.flat, color: C.ink }}
               >
-                <span aria-hidden className="w-1 shrink-0" style={{ background: colour }} />
+                <span aria-hidden className="w-1 shrink-0" style={{ background: C.accent }} />
                 <span className="min-w-0 px-[10px] py-[7px]">
                   <span className="block truncate text-[15px] font-bold" style={{ letterSpacing: "-.2px" }}>
                     {it.project_name}
@@ -341,7 +338,6 @@ export function DayTimeline({ date, from, readOnly = false }: {
             );
           }
           if (it.kind === "pass") {
-            const colour = colourOf(it.project_id) ?? C.accent;
             return (
               <Link
                 key={`p-${it.id}`}
@@ -351,9 +347,7 @@ export function DayTimeline({ date, from, readOnly = false }: {
                 className="absolute z-[1] flex overflow-hidden rounded-[10px] hover:bg-[#f4f3f0]"
                 style={{ ...style, background: C.surface, boxShadow: SHADOW.flat, color: C.ink }}
               >
-                {/* Findable by attribute: the calendar's stripe and this bar
-                    must be the same colour, and a test compares them. */}
-                <span aria-hidden data-block-swatch={it.project_name} className="w-1 shrink-0" style={{ background: colour }} />
+                <span aria-hidden data-block-swatch={it.project_name} className="w-1 shrink-0" style={{ background: C.accent }} />
                 <span className="min-w-0 px-[10px] py-[7px]">
                   <span className="block truncate text-[15px] font-bold" style={{ letterSpacing: "-.2px" }}>
                     {it.project_name}

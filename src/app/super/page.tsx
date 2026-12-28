@@ -10,6 +10,7 @@ import {
 } from "@/components/soft";
 import { ACTING_ROLE_KEY, HOME_FOR, type ActingRole } from "@/components/agerar-banner";
 import { getSupabase } from "@/lib/supabase/client";
+import { clearCache } from "@/lib/cache";
 import { useAccount } from "@/lib/account";
 import { fel } from "@/lib/fel";
 
@@ -105,6 +106,7 @@ function SuperScreen() {
       setBusy(null);
       return;
     }
+    clearCache();
     try { window.sessionStorage.setItem(ACTING_ROLE_KEY, chosen); } catch { /* private mode */ }
     router.push(HOME_FOR[chosen]);
     router.refresh();

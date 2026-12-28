@@ -332,7 +332,7 @@ before writing framework code.
 | `node scripts/pdf-download-check.mjs <from> <to> [projekt]` | Download the PDF; assert filename, pages, bands |
 | `npm run check:safe-area` | Edge to edge in WebKit at notch, Dynamic Island and web sizes: nothing under the clock or home indicator, overlays full screen, tour steps fit. Needs the build served on `BASE_URL`; `ONLY=island` runs one size in a minute |
 | `npm run check:look` | Every page of every role at an iPhone size, photographed whole to `artifacts/look` and measured: field and button heights, radii, rows, one-line titles. Same build on `BASE_URL`; `ONLY=admin,ledare,arbetare,ut`, `W=375 H=667` for a small phone |
-| `npm run check:app-feel` | What a phone's hand notices: Logga ut with an emulated native bridge, Skiftfabrik's and Tillgänglighet's calendars by a finger's first direction (tap, sideways select across rows, vertical scroll), the date chips frame by frame, back after saving a project, Företaget's sides and logotype, bounce off under a sheet. Same build on `BASE_URL`; `ONLY=logout,strip` runs parts |
+| `npm run check:app-feel` | What a phone's hand notices: Logga ut with an emulated native bridge, all three calendars by a finger's first direction (tap, sideways select or clear across rows, vertical scroll), the day page by a sideways swipe, the date chips frame by frame, back after saving a project, Företaget's sides and logotype, bounce off under a sheet. Same build on `BASE_URL`; `ONLY=logout,strip` runs parts |
 | `npm run check:pdf-split` | A day taller than a page: splits at the footer, resumes under the header, loses nobody |
 
 Account creation runs through the `create-account` Edge Function, because it

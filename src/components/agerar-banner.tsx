@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { C } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
+import { clearCache } from "@/lib/cache";
 import { useAuth } from "@/lib/supabase/auth";
 import { useLightClock } from "@/lib/screen-edge";
 
@@ -89,6 +90,7 @@ export function AgerarBanner() {
   async function leave() {
     setLeaving(true);
     await getSupabase().rpc("exit_tenant");
+    clearCache();
     try { window.sessionStorage.removeItem(ACTING_ROLE_KEY); } catch { /* private mode */ }
     setActing(null);
     setLeaving(false);

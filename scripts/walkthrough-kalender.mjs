@@ -437,28 +437,16 @@ try {
   log(`all ${2 + EXTRA.length} projects on the day have a block, including those counted as "+N"`);
 
   /**
-   * The tab wears the colour the calendar gave the project.
-   *
-   * This is what makes the stripe a person pressed and the tab they land on
-   * the same site. It is also the one thing that broke silently while the
-   * colour index was computed from whatever projects happened to be on screen:
-   * both screens looked right on their own and disagreed with each other.
+   * Every block's bar is the brand orange (owner, 2026-12-28), whatever the
+   * site's colour on the calendar: the block says the site's name.
    */
-  const tabColour = async (name) =>
-    page.locator(`[data-block-swatch="${name}"]`).first()
-      .evaluate((s) => getComputedStyle(s).backgroundColor);
   for (const name of [A, B]) {
-    const stripe = calendarColours[name];
-    if (!stripe) fail(`no calendar stripe was sampled for "${name}"`);
-    const tab = await tabColour(name);
-    if (!tab || tab === "rgba(0, 0, 0, 0)") {
-      fail(`the day's timeline drew no colour on the block for "${name}" (the calendar drew ${stripe})`);
-    }
-    if (tab !== stripe) {
-      fail(`"${name}" is ${stripe} on the calendar and ${tab} on the day page`);
-    }
+    if (!calendarColours[name]) fail(`no calendar stripe was sampled for "${name}"`);
+    const bar = await page.locator(`[data-block-swatch="${name}"]`).first()
+      .evaluate((s) => getComputedStyle(s).backgroundColor);
+    if (bar !== "rgb(232, 122, 70)") fail(`the bar on "${name}" is ${bar}, not the brand orange`);
   }
-  log("each project's block carries the same colour it wears on the calendar");
+  log("each project's block has the orange bar");
 
   /**
    * ONE PROJECT AT A TIME.

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import { C, IconButton, SoftScreen } from "@/components/soft";
+import { DaySwipe, type DaySwipeHandle } from "@/components/day-swipe";
 import { DayTimeline } from "@/components/day-timeline";
 import { addDays, stockholmToday } from "@/lib/dates";
 import { useAccount } from "@/lib/account";
@@ -13,7 +14,7 @@ import { useAccount } from "@/lib/account";
  * A day, top to bottom -- where every calendar sends a tapped day.
  *
  * THE WHOLE DAY ON ONE SCREEN, AS A TIMELINE. The date is the title, a week
- * strip moves between days, and the timeline (DayTimeline) lays out every pass
+ * strip or a sideways swipe moves between days, and the timeline (DayTimeline) lays out every pass
  * and every ärende by its times. Nothing hides below a fold and nothing is a
  * card inside a card. What acts on a pass lives one tap further in, on the
  * project's day (/dag/projekt); what creates something lives behind the + on
@@ -43,14 +44,27 @@ function mondayOf(ymd: string): string {
   return addDays(ymd, -dow);
 }
 
-function Dag({ date, from }: { date: string; from: string }) {
+function Dag({ date: asked, from }: { date: string; from: string }) {
+  // The day on screen, kept here so that a swipe lands in the same frame. The
+  // address follows it, and an address changed from outside wins.
+  const [date, setDate] = useState(asked);
+  const [seen, setSeen] = useState(asked);
+  if (seen !== asked) { setSeen(asked); setDate(asked); }
+  const swipe = useRef<DaySwipeHandle>(null);
   const { account } = useAccount();
   const role = account?.role;
   const today = stockholmToday();
   const past = date < today;
   const encoded = encodeURIComponent(from);
   /** This day, as the place the screens it opens come back to. */
-  const here = `/dag?datum=${date}&fran=${encoded}`;
+  const hereOn = (d: string) => `/dag?datum=${d}&fran=${encoded}`;
+  const here = hereOn(date);
+
+  // Not a navigation: the page is the same one, and must not scroll or fetch.
+  useEffect(() => {
+    const url = `${window.location.pathname}?datum=${date}&fran=${encoded}`;
+    if (`${window.location.pathname}${window.location.search}` !== url) window.history.replaceState(null, "", url);
+  }, [date, encoded]);
 
   const plus =
     role === "admin" || (role === "arbetsledare" && past)
@@ -83,15 +97,21 @@ function Dag({ date, from }: { date: string; from: string }) {
           return (
             <Link
               key={d}
-              href={`/dag?datum=${d}&fran=${encoded}`}
+              href={hereOn(d)}
               replace
+              scroll={false}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                e.preventDefault();
+                swipe.current?.go(d);
+              }}
               aria-current={on ? "date" : undefined}
               aria-label={dayTitle(d)}
               className="flex h-[56px] flex-col items-center justify-center gap-[2px] rounded-[12px]"
               style={{
                 background: on ? C.accent : "transparent",
                 color: on ? C.onAccent : C.ink,
-                boxShadow: isToday && !on ? `inset 0 0 0 2px ${C.ink}` : undefined,
+                boxShadow: isToday && !on ? `inset 0 0 0 2px ${C.accent}` : undefined,
               }}
             >
               <span className="text-[11px] font-bold" style={{ color: on ? C.onAccent : C.text2 }}>{letter}</span>
@@ -101,7 +121,12 @@ function Dag({ date, from }: { date: string; from: string }) {
         })}
       </nav>
 
-      <DayTimeline key={date} date={date} from={here} readOnly={role === "arbetare"} />
+      <DaySwipe
+        ref={swipe}
+        date={date}
+        onDate={setDate}
+        render={(d) => <DayTimeline date={d} from={hereOn(d)} readOnly={role === "arbetare"} />}
+      />
     </SoftScreen>
   );
 }

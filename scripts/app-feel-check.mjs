@@ -5,9 +5,12 @@
  *   logout   "Logga ut" clears the session and lands on /login, in a browser
  *            and with a stand-in for Capacitor's native bridge -- including a
  *            phone where push never answers, which is what TestFlight has
- *   calendar on Skiftfabrik a finger's first direction decides: a tap toggles
- *            a day, a sideways start selects every day passed, across rows
- *            too, with the page still; an up-or-down start only scrolls
+ *   calendar on all three a finger's first direction decides: a tap toggles
+ *            a day, a sideways start selects every day passed (or clears them,
+ *            from a selected day), across rows too, with the page still; an
+ *            up-or-down start only scrolls
+ *   swipe    the day page: left is tomorrow, right is yesterday, the week
+ *            strip follows, the page stays where it was scrolled to
  *   back     Spara ändringar returns to the page before, with the toast on it,
  *            and to the project's own page when there is none
  *   foretag  side padding, and a wide and a tall logo shown whole
@@ -165,8 +168,19 @@ const T = {
         let want = r[1].map((q) => q.d);
         check(same(await picked(), want) && (await top()) === y, `${w} a horizontal drag selects the week, page still`, `${say(await picked())} moved ${(await top()) - y}`);
 
-        await finger([at(r[1][5]), at(r[1][2])]);
-        check(same(await picked(), want), `${w} a drag over selected days keeps them`, say(await picked()));
+        await finger([at(r[1][3]), [r[1][3].x, r[1][3].y - 60]]);
+        check(same(await picked(), want), `${w} a vertical swipe from a selected day changes nothing`, say(await picked()));
+        r = await weeks(); y = await top();
+
+        await finger([at(r[1][6]), at(r[1][0])]);
+        check((await picked()).length === 0 && (await top()) === y, `${w} a drag from a selected day deselects the week, page still`, say(await picked()));
+        await finger([at(r[1][2]), at(r[1][4])]);
+        await finger([at(r[1][0]), at(r[1][6])]);
+        check(same(await picked(), want), `${w} a drag from an empty day selects past days already selected`, say(await picked()));
+        await finger([at(r[1][5]), at(r[1][2])], 160);
+        check(same(await picked(), [0, 1, 6].map((i) => r[1][i].d)), `${w} a quick drag from a selected day skips none`, say(await picked()));
+        await finger([at(r[1][2]), at(r[1][5])]);
+        check(same(await picked(), want), `${w} and back again`, say(await picked()));
 
         await finger([at(r[1][3])]);
         want = want.filter((d) => d !== r[1][3].d);
@@ -195,6 +209,73 @@ const T = {
         await page.screenshot({ path: `${ART}/calendar-${size}-${path.replaceAll("/", "")}.png` });
         await page.context().close();
       }
+    }));
+  },
+
+  /** The day page, moved a day at a time by a finger. Chromium: real touch goes through CDP. */
+  async swipe() {
+    const first = await phone(chromium);
+    await login(first, ADMIN);
+    const storageState = await first.context().storageState();
+    await first.context().close();
+    const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+    // A Thursday, so that both a day inside the week and the week's edge are near.
+    const thu = "2026-11-12";
+    await Promise.all([["notch", 390, 844], ["island", 393, 852], ["se", 375, 667], ["web", 1280, 800]].map(async ([size, width, height]) => {
+      const page = await phone(chromium, { viewport: { width, height }, storageState });
+      const w = `dag ${size}:`;
+      await page.goto(`${BASE}/dag/?datum=${thu}`);
+      await page.locator(`[data-day-timeline="${thu}"][aria-busy=false]`).waitFor({ timeout: 20000 });
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+      const finger = async (dx, dy, { hold = false, steps = 12, wait = 8, shot } = {}) => {
+        const x = width / 2 - dx / 2, y = height * 0.6;
+        await send("touchStart", x, y);
+        for (let i = 1; i <= steps; i++) { await send("touchMove", x + (dx * i) / steps, y + (dy * i) / steps); await page.waitForTimeout(wait); }
+        if (hold) await page.waitForTimeout(150);
+        if (shot) await page.screenshot({ path: `${ART}/${shot}.png` });
+        await send("touchEnd");
+        await page.waitForTimeout(500);
+      };
+      const now = () => page.evaluate(() => ({
+        days: [...document.querySelectorAll("[data-day-timeline]")].map((x) => x.dataset.dayTimeline).join(),
+        strip: [...document.querySelectorAll('nav a[aria-current="date"]')].map((a) => new URL(a.href).searchParams.get("datum")).join(),
+        url: new URLSearchParams(location.search).get("datum"),
+        y: Math.round(scrollY), wide: document.documentElement.scrollWidth - innerWidth,
+      }));
+      const on = async (d, what, y) => {
+        const s = await now();
+        check(s.days === d && s.strip === d && s.url === d && s.wide <= 0 && (y === undefined || Math.abs(s.y - y) <= 1), `${w} ${what}`, JSON.stringify(s));
+      };
+      await page.evaluate(() => scrollTo(0, 180));
+      await page.waitForTimeout(200);
+      const y = (await now()).y;
+      if (size !== "web") check(y > 30, `${w} the page is scrolled down first`, `(${y})`);
+      await finger(-190, 6, { hold: true, shot: `dag-${size}-mid` });
+      await on(plus(thu, 1), "a swipe left is the next day, page where it was", y);
+      await finger(190, 6, { hold: true });
+      await on(thu, "a swipe right is the day before", y);
+      await finger(-45, 0, { steps: 3, wait: 4 });
+      await on(plus(thu, 1), "a short flick is enough", y);
+      await finger(-40, 0, { hold: true });
+      await on(plus(thu, 1), "a short slow one goes back", y);
+      await finger(-190, 0); await finger(-190, 0);
+      await on(plus(thu, 3), "to Sunday");
+      await finger(-190, 0);
+      await on(plus(thu, 4), "and into the next week, the strip with it");
+      await finger(190, 0);
+      await on(plus(thu, 3), "and back into the one before");
+      await page.evaluate(() => scrollTo(0, 0));
+      const before = 0;
+      await finger(20, -120, { hold: true });
+      const after = await now();
+      check(after.days === plus(thu, 3) && (size === "web" || after.y > before), `${w} up and down only scrolls`, JSON.stringify(after));
+      await page.locator("nav a", { hasText: "10" }).first().tap();
+      await page.waitForTimeout(500);
+      await on(plus(thu, -2), "a tap in the strip still works");
+      for (let i = 0; i < 4; i++) await finger(-120, 0, { steps: 4 }).then(() => {});
+      await on(plus(thu, 2), "four quick ones are four days");
+      await page.context().close();
     }));
   },
 

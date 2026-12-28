@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { getSupabase } from "./client";
+import { clearCache } from "@/lib/cache";
 
 /**
  * Session state for the whole app.
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const supabase = getSupabase();
     let active = true;
+    let who: string | null = null;
 
     supabase.auth
       .getSession()
@@ -58,6 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the token in the background and this keeps our copy current.
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!active) return;
+      // Somebody else, or nobody: what was read for the last person is gone.
+      if ((next?.user.id ?? null) !== who) { who = next?.user.id ?? null; clearCache(); }
       setSession(next);
       setLoading(false);
     });
