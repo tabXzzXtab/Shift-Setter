@@ -271,7 +271,7 @@ function Foot({ button, onNext, onSkip }: { button: string; onNext?: () => void;
           <button
             type="button"
             onClick={onNext}
-            className="h-[58px] w-full rounded-full text-[18px] font-extrabold transition-[transform,box-shadow] duration-100 active:translate-y-[5px] active:shadow-none"
+            className="h-14 w-full rounded-full text-[17px] font-bold transition-[transform,box-shadow] duration-100 active:translate-y-[5px] active:shadow-none"
             style={{ background: C.accent, color: C.onAccent, boxShadow: "0 5px 0 0 #B64E10" }}
           >
             {button}

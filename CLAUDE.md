@@ -219,6 +219,11 @@ only where nobody else's hours are on the day.
   1px `C.border`. The values live in `C` in `src/components/soft.tsx`; the
   handoff's light-blue table is superseded. The eight project colours are
   separate and unchanged (a DB constraint lists them).
+- **One button shape, one field size** (owner, 2026-12-28). A button with words
+  on it is a pill: 56px where it is the screen's act, 48px inside a card, 40px
+  for a choice in a row. Every field is 52px with radius 14. Two in one row
+  share height and radius. `npm run check:look` measures it on every page.
+  Dates and times use DateField and TimeField, never the phone's own control.
 - **Project colours on the shift calendar are a fixed palette, not a hashed
   hue** -- hashing produces neighbouring greens eventually, and two sites that
   look alike is the failure the colour exists to prevent. A project's colour is
@@ -306,6 +311,7 @@ before writing framework code.
 | `node scripts/long-doc-check.mjs` | Print a long Arbetsdagbok; assert no header/footer overlap |
 | `node scripts/pdf-download-check.mjs <from> <to> [projekt]` | Download the PDF; assert filename, pages, bands |
 | `npm run check:safe-area` | Edge to edge in WebKit at notch, Dynamic Island and web sizes: nothing under the clock or home indicator, overlays full screen, tour steps fit. Needs the build served on `BASE_URL`; `ONLY=island` runs one size in a minute |
+| `npm run check:look` | Every page of every role at an iPhone size, photographed whole to `artifacts/look` and measured: field and button heights, radii, rows, one-line titles. Same build on `BASE_URL`; `ONLY=admin,ledare,arbetare,ut`, `W=375 H=667` for a small phone |
 | `npm run check:app-feel` | What a phone's hand notices: Logga ut with an emulated native bridge, Skiftfabrik's and Tillgänglighet's calendars by a finger's first direction (tap, sideways select across rows, vertical scroll), the date chips frame by frame, back after saving a project, Företaget's sides and logotype, bounce off under a sheet. Same build on `BASE_URL`; `ONLY=logout,strip` runs parts |
 | `npm run check:pdf-split` | A day taller than a page: splits at the footer, resumes under the header, loses nobody |
 

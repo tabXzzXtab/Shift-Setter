@@ -454,7 +454,7 @@ export function HomeArbetare() {
                 onClick={() => stamp(onLunch ? "lunch_end" : clockedIn ? "out" : "in")}
                 disabled={waiting}
                 aria-busy={waiting}
-                className="press-scale flex h-[66px] w-full items-center justify-center rounded-[12px] text-[23px] font-extrabold transition-[transform,background] duration-150 active:scale-[.985] disabled:opacity-60"
+                className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985] disabled:opacity-60"
                 style={{
                   letterSpacing: "-.5px",
                   background: onLunch ? ACCENT : primaryFill,
@@ -478,7 +478,7 @@ export function HomeArbetare() {
                   type="button"
                   onClick={() => stamp(onLunch ? "out" : "lunch_start")}
                   disabled={waiting}
-                  className="press-scale mt-[10px] flex h-[54px] w-full items-center justify-center rounded-[12px] text-[17px] font-bold transition-transform duration-150 active:scale-[.985] disabled:opacity-60"
+                  className="press-scale mt-[10px] flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-transform duration-150 active:scale-[.985] disabled:opacity-60"
                   style={{ background: SURFACE, border: `1px solid ${BORDER}`, color: INK }}
                 >
                   {onLunch ? "Stämpla Ut" : "Lunch Paus"}

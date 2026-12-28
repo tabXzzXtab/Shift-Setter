@@ -197,7 +197,7 @@ function AllaKonton() {
         <div className="flex gap-[10px]">
           <Link
             href="/arbetare/ny"
-            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-[12px] py-[14px] text-[16px] font-extrabold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
+            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-full h-14 text-[17px] font-bold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
             style={{
               letterSpacing: "-.3px",
               background: C.accent,
@@ -212,7 +212,7 @@ function AllaKonton() {
           </Link>
           <Link
             href="/arbetare/ny-bulk"
-            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-[12px] py-[14px] text-[16px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
+            className="press-scale flex flex-1 items-center justify-center gap-[8px] rounded-full h-14 text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
             style={{
               letterSpacing: "-.2px",
               background: C.surface,

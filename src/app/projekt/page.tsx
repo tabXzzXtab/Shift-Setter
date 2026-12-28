@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AuthGate } from "@/components/auth-gate";
-import { C, DangerButton, EmptyState, SHADOW, SoftDialog, SoftNotice, SoftScreen, SoftToast } from "@/components/soft";
+import { C, DangerButton, SecondaryButton, EmptyState, SHADOW, SoftDialog, SoftNotice, SoftScreen, SoftToast } from "@/components/soft";
 import { useAccount } from "@/lib/account";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -238,15 +238,7 @@ function AllaProjekt() {
             <DangerButton onClick={() => void executeDelete()} disabled={deleting} solid>
               {deleting ? "Raderar…" : "Radera"}
             </DangerButton>
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(null)}
-              disabled={deleting}
-              className="w-full rounded-[14px] border py-[14px] text-[16px] font-semibold"
-              style={{ borderColor: C.border, color: C.ink }}
-            >
-              Avbryt
-            </button>
+            <SecondaryButton onClick={() => setConfirmDelete(null)} disabled={deleting}>Avbryt</SecondaryButton>
           </div>
         </SoftDialog>
       )}
@@ -271,7 +263,7 @@ function AllaProjekt() {
 
         {/* ---- Search bar (spec 08) ---------------------------------------- */}
         <div
-          className="flex h-11 items-center gap-[10px] rounded-[12px] px-[14px]"
+          className="flex h-[52px] items-center gap-[10px] rounded-[14px] px-[14px]"
           style={{
             background: C.surface,
             border: `1px solid ${C.hairline}`,
@@ -397,7 +389,7 @@ function AllaProjekt() {
                       <Link
                         key={a.href}
                         href={a.href}
-                        className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+                        className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
                         style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                       >
                         {a.label}
@@ -409,7 +401,7 @@ function AllaProjekt() {
                     <button
                       type="button"
                       onClick={() => void openDeleteConfirm(p)}
-                      className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
+                      className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
                       style={{ color: C.stopInk }}
                     >
                       Radera projekt

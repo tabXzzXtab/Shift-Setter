@@ -110,13 +110,16 @@ export const BackArrow = () => (
 );
 
 export const ChevronRight = ({ colour = C.chevron }: { colour?: string }) => (
-  <svg width="9" height="15" viewBox="0 0 9 15" fill="none" aria-hidden>
+  <svg width="9" height="15" viewBox="0 0 9 15" fill="none" aria-hidden className="shrink-0">
     <path d="M1.5 1.5 7 7.5l-5.5 6" stroke={colour} strokeWidth="2.2"
       strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
-/** 44x44, radius 11, white, flat shadow. The handoff's shared icon button. */
+/** 28px, smaller for a title too long to stand on one line of the narrowest
+ *  phone: 24, or 22 with a button beside it. */
+const titleSize = (title: string, room = 18) => (title.length <= room ? "text-[28px]" : room < 18 ? "text-[22px]" : "text-[24px]");
+
 /**
  * A landing page's two lines, under its bar of icon buttons: what to do now,
  * and -- only when something can go wrong -- what to check first. The same
@@ -127,7 +130,7 @@ export const ChevronRight = ({ colour = C.chevron }: { colour?: string }) => (
 export function HomeTitle({ title, line }: { title: string; line?: string | null }) {
   return (
     <div className="px-5 pb-[14px] pt-[2px]">
-      <h1 className="text-[28px] font-extrabold leading-[1.1]" style={{ letterSpacing: "-1px" }}>
+      <h1 className={`${titleSize(title)} font-extrabold leading-[1.1]`} style={{ letterSpacing: "-1px", textWrap: "balance" }}>
         {title}
       </h1>
       {line && (
@@ -193,7 +196,7 @@ export function SoftScreen({
         {/* An empty title draws no heading: an end state's SoftDone carries
             the page's heading itself, centred, rather than saying it twice. */}
         {title && (
-          <h1 className="min-w-0 flex-1 text-[28px] font-extrabold leading-[1.1]" style={{ letterSpacing: "-1px" }}>
+          <h1 className={`min-w-0 flex-1 ${titleSize(title, action ? 14 : 18)} font-extrabold leading-[1.1]`} style={{ letterSpacing: "-1px", textWrap: "balance" }}>
             {title}
           </h1>
         )}
@@ -428,6 +431,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
+      data-segmented
       className="flex gap-1 rounded-[13px] p-1"
       style={{ background: C.panel }}
     >
@@ -538,9 +542,6 @@ export function SoftInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
           className={`h-full w-full min-w-0 border-0 bg-transparent px-[14px] text-[16px] font-medium outline-none ${className}`}
           style={{
             color: C.ink,
-            WebkitAppearance: "none",
-            appearance: "none",
-            display: "block",
             ...style,
           }}
         />
@@ -876,7 +877,8 @@ export function PrimaryButton({
 }
 
 /**
- * The second-rank action: a 54px white pill with a 1px border, ink label.
+ * The second-rank action: a white pill as tall as the primary, so the two can
+ * share a row, with a 1px border, ink label.
  * Not a pale fill -- a pale fill reads as a disabled button and competes
  * with the one primary on the screen.
  */
@@ -889,7 +891,7 @@ export function SecondaryButton({
   disabled?: boolean;
 }) {
   const cls =
-    "press-scale flex h-[54px] w-full items-center justify-center rounded-full text-[17px] font-bold " +
+    "press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold " +
     "transition-transform duration-[110ms] hover:bg-[#f4f3f0] active:scale-[.985]";
   const style = {
     letterSpacing: "-.2px",
@@ -1476,7 +1478,7 @@ export function SoftSheet({
         <button
           type="button"
           onClick={onClose}
-          className="press-scale mt-2 h-12 w-full rounded-full text-[16px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+          className="press-scale mt-2 h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
           style={{ letterSpacing: "-.2px", background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
         >
           Stäng

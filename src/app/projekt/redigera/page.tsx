@@ -9,6 +9,7 @@ import {
   C, Card, DangerButton, PrimaryButton, SecondaryButton, SoftField, SoftInput,
   SoftDialog, SoftNotice, SoftScreen,
 } from "@/components/soft";
+import { DateField } from "@/components/date-field";
 import { CardTitle } from "@/components/card-title";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
@@ -239,10 +240,20 @@ function RedigeraProjekt({ id }: { id: string | null }) {
         />
       );
     }
+    if (key === "start_date") {
+      return (
+        <DateField
+          label={label}
+          help={help}
+          value={project[key] ?? ""}
+          onChange={(v) => setProject({ ...project, [key]: v })}
+        />
+      );
+    }
     return (
       <SoftField key={key} label={label} help={help}>
         <SoftInput
-          type={key === "start_date" ? "date" : "text"}
+          type="text"
           value={project[key] ?? ""}
           required={key !== "services"}
           autoComplete="off"

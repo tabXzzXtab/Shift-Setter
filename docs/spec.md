@@ -1284,6 +1284,7 @@ Nothing here is open. Anything discovered later that is not covered is a stop-an
 **Platform and design**
 - A pass's planned hours follow its times, less the break, and stay editable. A figure typed over them is marked as manual and stops following until it is handed back.
 - Mobile first. Every screen designed for a phone, then adapted upward.
+- One button shape and one field size everywhere (owner, 2026-12-28): pills of 56, 48 or 40px, fields of 52px. Dates and times are picked with the app's own DateField and TimeField on every form.
 - Black and white until everything works. No styling before function.
 - The calendar is the one exception — drag-to-paint needs a real layout from the start.
 - Built so a child could use it: large targets, obvious affordances, minimal per screen.

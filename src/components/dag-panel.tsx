@@ -692,7 +692,7 @@ export function DagPanel({ date, heading = true, project }: {
                   data-project-tab={p.name}
                   aria-pressed={on}
                   onClick={() => setOpenProject(p.id)}
-                  className="press-scale flex h-11 shrink-0 items-center gap-2 rounded-[10px] px-3 text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
+                  className="press-scale flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
                   style={{
                     letterSpacing: "-.2px",
                     background: on ? C.accent : C.panel2,
@@ -805,7 +805,7 @@ export function DagPanel({ date, heading = true, project }: {
                         aria-label={`Avbryt ${person.name}s skift`}
                         onClick={() => setCancellingShift({ tilldelning_id: person.tilldelning_id, name: person.name, pass: p })}
                         disabled={busy === person.tilldelning_id}
-                        className="press-scale flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
+                        className="press-scale flex min-h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
                         style={{ background: C.stopBg }}
                         title="Avbryt skift"
                       >
@@ -820,7 +820,7 @@ export function DagPanel({ date, heading = true, project }: {
                         aria-label={`Ta bort ${person.name}`}
                         onClick={() => setAsking({ pass: p, person })}
                         disabled={busy === person.tilldelning_id}
-                        className="press-scale flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
+                        className="press-scale flex min-h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
                         style={{ background: C.stopBg }}
                       >
                         <svg width="14" height="16" viewBox="0 0 14 16" fill="none" aria-hidden>
@@ -875,7 +875,7 @@ export function DagPanel({ date, heading = true, project }: {
                         aria-label={`Ta bort ${person.name} som arbetsledare`}
                         onClick={() => setRemovingLedare({ tilldelning_id: person.tilldelning_id, name: person.name, pass: p })}
                         disabled={busy === person.tilldelning_id}
-                        className="press-scale flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
+                        className="press-scale flex min-h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
                         style={{ background: C.stopBg }}
                       >
                         <svg width="14" height="16" viewBox="0 0 14 16" fill="none" aria-hidden>
@@ -895,7 +895,7 @@ export function DagPanel({ date, heading = true, project }: {
                       type="button"
                       onClick={() => openAssignLedare(p)}
                       disabled={busy === p.id}
-                      className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
+                      className="press-scale flex h-12 w-full items-center justify-center rounded-full px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
                       style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                     >
                       Tilldela arbetsledare
@@ -911,7 +911,7 @@ export function DagPanel({ date, heading = true, project }: {
                       type="button"
                       onClick={() => askWhoTakesOver(person.tilldelning_id)}
                       disabled={busy === person.tilldelning_id}
-                      className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
+                      className="press-scale flex h-12 w-full items-center justify-center rounded-full px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
                       style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                     >
                       Avboka Pass — {person.name}
@@ -925,7 +925,7 @@ export function DagPanel({ date, heading = true, project }: {
                         type="button"
                         onClick={() => askWhoToSwapWith(person.tilldelning_id)}
                         disabled={busy === person.tilldelning_id}
-                        className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
+                        className="press-scale flex h-12 w-full items-center justify-center rounded-full px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
                         style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                       >
                         Byta Plats Med Arbetsledare — {person.name}
@@ -944,7 +944,7 @@ export function DagPanel({ date, heading = true, project }: {
                         type="button"
                         onClick={() => openTransferConfirmation(p)}
                         disabled={busy === person.tilldelning_id}
-                        className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
+                        className="press-scale flex h-12 w-full items-center justify-center rounded-full px-3 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
                         style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                       >
                         Byt ansvarig
@@ -959,7 +959,7 @@ export function DagPanel({ date, heading = true, project }: {
                 p.people.filter((x) => x.source !== "ledare" && !!x.cancelled_at).length > 0 && (
                 <details className="mb-[10px]">
                   <summary
-                    className="cursor-pointer select-none rounded-[8px] px-[14px] py-2 text-[14px] font-semibold"
+                    className="cursor-pointer select-none rounded-[10px] px-[14px] py-2 text-[14px] font-semibold"
                     style={{ color: C.text2, background: C.panel }}
                   >
                     {p.people.filter((x) => x.source !== "ledare" && !!x.cancelled_at).length === 1
@@ -981,7 +981,7 @@ export function DagPanel({ date, heading = true, project }: {
                             aria-label={`Återställ ${person.name}s skift`}
                             onClick={() => uncancelShift(person.tilldelning_id)}
                             disabled={busy === person.tilldelning_id}
-                            className="press-scale flex h-[48px] shrink-0 items-center justify-center rounded-[10px] px-3 text-[13px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
+                            className="press-scale flex h-12 shrink-0 items-center justify-center rounded-full px-4 text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-40"
                             style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                           >
                             Återställ
@@ -1020,7 +1020,7 @@ export function DagPanel({ date, heading = true, project }: {
                       type="button"
                       onClick={() => saveEdit(p)}
                       disabled={busy === p.id || (draft.manual && !(Number(draft.hours.replace(",", ".")) > 0))}
-                      className="press-scale flex h-12 flex-1 items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985] disabled:opacity-40"
+                      className="press-scale flex h-12 flex-1 items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#3a2a20] active:scale-[.985] disabled:opacity-40"
                       style={{ background: C.accent, color: C.onAccent }}
                     >
                       Spara
@@ -1028,7 +1028,7 @@ export function DagPanel({ date, heading = true, project }: {
                     <button
                       type="button"
                       onClick={() => { setEditing(null); setDraft(null); }}
-                      className="press-scale flex h-12 flex-1 items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+                      className="press-scale flex h-12 flex-1 items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
                       style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                     >
                       Avbryt
@@ -1051,7 +1051,7 @@ export function DagPanel({ date, heading = true, project }: {
                       });
                       void loadCompanySettings().then((c) => setPresets(c.presets));
                     }}
-                    className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+                    className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
                     style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                   >
                     Ändra detta pass
@@ -1063,7 +1063,7 @@ export function DagPanel({ date, heading = true, project }: {
                       type="button"
                       onClick={() => setDeleting(p)}
                       disabled={busy === p.id}
-                      className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
+                      className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#ebe9e5] active:scale-[.985] disabled:opacity-40"
                       style={{ background: C.stopBg, color: C.stopInk }}
                     >
                       Ta bort detta pass

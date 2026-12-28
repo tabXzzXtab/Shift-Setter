@@ -282,7 +282,7 @@ export function NyArbetareForm({
             <button
               type="button"
               onClick={copyLogin}
-              className="press-scale mt-3 h-[52px] w-full rounded-[10px] text-[16px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
+              className="press-scale mt-3 h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#e9e8e4] active:scale-[.985]"
               style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
             >
               Kopiera igen
@@ -324,7 +324,7 @@ export function NyArbetareForm({
               type="button"
               onClick={copyLogin}
               aria-describedby="skapa-hjalp"
-              className="press-scale flex h-16 w-full items-center justify-center gap-[10px] rounded-[12px] text-[20px] font-extrabold transition-[transform,background] duration-150 active:scale-[.985]"
+              className="press-scale flex h-14 w-full items-center justify-center gap-[10px] rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
               style={{
                 letterSpacing: "-.4px",
                 background: ready ? C.accent : C.hairline,
@@ -361,7 +361,7 @@ export function NyArbetareForm({
           }}
           disabled={saving}
           aria-describedby="skapa-hjalp"
-          className="press-scale h-16 w-full rounded-[12px] text-[20px] font-extrabold transition-[transform,background] duration-150 active:scale-[.985]"
+          className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
           style={{
             letterSpacing: "-.4px",
             background: copied ? C.accent : C.hairline,

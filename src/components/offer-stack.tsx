@@ -91,13 +91,14 @@ export function OfferStack({
             pass needs the place, the day and the time -- the address says
             where; the map belongs to Nästa pass, the shift you are going to. */}
         <div className="px-5 pb-5 pt-5">
-          <div className="mb-4 flex items-baseline justify-between gap-3">
+          {/* Under the name, not beside it: two columns broke both over three lines. */}
+          <div className="mb-4">
             <div className="text-[21px] font-bold" style={{ letterSpacing: "-.5px" }}>
               {front.project_name}
             </div>
-            <span className="text-right text-[15px] font-medium" style={{ color: C.text2 }}>
+            <div className="mt-[2px] text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
               {front.site_address}
-            </span>
+            </div>
           </div>
 
           <div
@@ -124,14 +125,14 @@ export function OfferStack({
             </div>
           </div>
 
-          {/* Acceptera left and twice the width, Neka right. Both 54px tall,
+          {/* Acceptera left and twice the width, Neka right. Both as tall,
               because a smaller Neka would be a thumb pressed the wrong way. */}
           <div className="flex gap-[10px]">
             <button
               type="button"
               onClick={() => onRespond(front.pass_id, true)}
               disabled={busy}
-              className={`press-scale h-[54px] flex-[2] rounded-[10px] text-[17px] font-bold transition-transform duration-[120ms] active:scale-[.985] disabled:opacity-60 ${
+              className={`press-scale h-14 flex-[2] rounded-full text-[17px] font-bold transition-transform duration-[120ms] active:scale-[.985] disabled:opacity-60 ${
                 quiet ? "hover:bg-[#e9e8e4]" : "hover:bg-[#3a2a20]"
               }`}
               style={{
@@ -146,7 +147,7 @@ export function OfferStack({
               type="button"
               onClick={() => onRespond(front.pass_id, false)}
               disabled={busy}
-              className="press-scale h-[54px] flex-1 rounded-[10px] text-[17px] font-semibold transition-transform duration-[120ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-60"
+              className="press-scale h-14 flex-1 rounded-full text-[17px] font-bold transition-transform duration-[120ms] hover:bg-[#e9e8e4] active:scale-[.985] disabled:opacity-60"
               style={{ letterSpacing: "-.2px", background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
             >
               Neka

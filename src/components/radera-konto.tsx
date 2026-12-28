@@ -115,7 +115,7 @@ export function RaderaKonto({
               type="button"
               onClick={() => setAsking(true)}
               disabled={busy}
-              className="press-scale flex h-12 w-full items-center justify-center rounded-[10px] text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985] disabled:opacity-40"
+              className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985] disabled:opacity-40"
               style={{ background: C.stopBg, color: C.stopInk }}
             >
               Radera mitt konto

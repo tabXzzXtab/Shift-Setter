@@ -139,7 +139,7 @@ export function InloggningsLista({
         <button
           type="button"
           onClick={() => void copyAll()}
-          className="flex flex-1 items-center justify-center gap-[8px] rounded-[12px] py-[13px] text-[15px] font-bold transition-colors"
+          className="flex h-14 flex-1 items-center justify-center gap-[8px] whitespace-nowrap rounded-full text-[15px] font-bold transition-colors"
           style={{
             background: copiedAll ? C.liveInk : C.accent,
             color: C.onAccent,
@@ -157,7 +157,7 @@ export function InloggningsLista({
             downloadCSV(accounts).catch((e) =>
               setCsvError(fel(e, "CSV-filen kunde inte delas. Försök igen, eller kopiera inloggningarna.")));
           }}
-          className="flex flex-1 items-center justify-center gap-[8px] rounded-[12px] py-[13px] text-[15px] font-bold transition-colors"
+          className="flex h-14 flex-1 items-center justify-center gap-[8px] whitespace-nowrap rounded-full text-[15px] font-bold transition-colors"
           style={{
             background: C.surface,
             color: C.accentInk,
@@ -242,7 +242,7 @@ export function InloggningsLista({
         <button
           type="button"
           onClick={onCreateMore}
-          className="press-scale h-14 w-full rounded-[12px] text-[17px] font-extrabold transition-transform duration-150 active:scale-[.985]"
+          className="press-scale h-14 w-full rounded-full text-[17px] font-extrabold transition-transform duration-150 active:scale-[.985]"
           style={{
             background: C.accent,
             color: C.onAccent,
@@ -369,7 +369,7 @@ export function NyArbetareBulkForm({
                 value={row.role}
                 onChange={(e) => updateRow(row.id, "role", e.target.value)}
                 aria-label="Roll"
-                style={{ flex: 1, fontSize: 14 }}
+                style={{ flex: 1 }}
               >
                 <option value="arbetare">Arbetare</option>
                 <option value="arbetsledare">Arbetsledare</option>
@@ -380,7 +380,7 @@ export function NyArbetareBulkForm({
                   type="button"
                   aria-label="Ta bort rad"
                   onClick={() => removeRow(row.id)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]"
+                  className="flex h-[52px] w-11 shrink-0 items-center justify-center rounded-[14px]"
                   style={{ background: C.panel }}
                 >
                   <TrashRowIcon />
@@ -412,8 +412,8 @@ export function NyArbetareBulkForm({
         <button
           type="button"
           onClick={addRow}
-          className="flex w-full items-center justify-center gap-2 rounded-[12px] py-[13px] text-[15px] font-semibold transition-colors"
-          style={{ background: C.panel, color: C.accentInk }}
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold transition-colors"
+          style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <path d="M7 1v12M1 7h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -428,7 +428,7 @@ export function NyArbetareBulkForm({
           type="button"
           onClick={() => void submit()}
           disabled={!canSubmit}
-          className="press-scale h-16 w-full rounded-[12px] text-[20px] font-extrabold transition-[transform,background] duration-150 active:scale-[.985]"
+          className="press-scale h-14 w-full rounded-full text-[17px] font-bold transition-[transform,background] duration-150 active:scale-[.985]"
           style={{
             letterSpacing: "-.4px",
             background: canSubmit ? C.accent : C.hairline,

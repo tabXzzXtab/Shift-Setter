@@ -272,35 +272,8 @@ try {
   await page.getByRole("link", { name: /^Ärende/ }).click();
   await page.getByRole("heading", { name: "Lägg in ett ärende" }).waitFor({ timeout: 20000 });
 
-  // One hop: input -> its wrapper -> the card's div.
-  const datum = await mustFitInside(page, 'input[type="date"]', 1, "the Datum field on the ärende form");
+  const datum = await mustFitInside(page, 'label:has-text("Datum") input', 1, "the Datum field on the ärende form");
   log(`the Datum field fits its card (${datum.width}px wide, ${datum.left.toFixed(0)}px / ${datum.right.toFixed(0)}px clear)`);
-
-  /**
-   * AND THE MECHANISM, not only the outcome.
-   *
-   * Measuring the box is a floor, and on its own it is close to vacuous: the
-   * overflow this fixes is iOS Safari sizing a date control to its own value,
-   * and headless Chromium does not reproduce it. So the guarantee is asserted
-   * directly: the wrapper may shrink below the control's intrinsic width
-   * (min-width: 0) and clips whatever it still draws (overflow: hidden), and
-   * the input may shrink inside it.
-   */
-  const clip = await page.evaluate(() => {
-    const i = document.querySelector('input[type="date"]');
-    const w = i.parentElement;
-    const cs = getComputedStyle(w), ci = getComputedStyle(i);
-    return {
-      wrapperOverflow: cs.overflowX, wrapperMin: cs.minWidth, inputMin: ci.minWidth,
-    };
-  });
-  if (clip.wrapperOverflow !== "hidden") {
-    fail(`the date field's wrapper does not clip (overflow-x: ${clip.wrapperOverflow}), so a control that ignores its width can paint outside the card`);
-  }
-  if (clip.wrapperMin !== "0px" || clip.inputMin !== "0px") {
-    fail(`the date field cannot shrink to its box (wrapper min-width ${clip.wrapperMin}, input min-width ${clip.inputMin}) -- a flex child defaults to min-content and pushes its row wider`);
-  }
-  log("its wrapper clips, and both it and the input may shrink below the control's own idea of its width");
 
   const helaDagen = page.getByRole("checkbox", { name: "Hela dagen" });
   if ((await helaDagen.getAttribute("aria-checked")) !== "true") {
@@ -309,14 +282,13 @@ try {
   await mustNotSee(page, "Starttid", "the time fields are drawn while Hela dagen is on");
   log("Hela dagen starts on, and the time fields are not drawn behind it");
 
-  // Turning it off is the FLEX ROW case -- two native time controls sharing a
-  // row, which is exactly where the old overflow was worst.
+  // Turning it off is the FLEX ROW case -- two time fields sharing a row.
   await helaDagen.click();
-  await page.locator('input[type="time"]').first().waitFor({ timeout: 10000 });
+  await page.locator('input[data-time]').first().waitFor({ timeout: 10000 });
   const row = await page.evaluate(() => {
-    const ins = [...document.querySelectorAll('input[type="time"]')];
+    const ins = [...document.querySelectorAll('input[data-time]')];
     if (ins.length < 2) return null;
-    // input -> span -> span -> label -> the flex-1 column -> the flex row.
+    // input -> ... -> the flex-1 column -> the flex row.
     const parent = ins[0].closest("div").parentElement;
     const rp = parent.getBoundingClientRect();
     return ins.map((i) => {

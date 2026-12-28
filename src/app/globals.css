@@ -254,6 +254,11 @@ input[type="datetime-local"] {
   appearance: none;
   min-width: 0;
   max-width: 100%;
+  /* Centred like a text field's value. iOS lays the value out as a block inside
+     the control, so a control that is display: block prints it at the top. */
+  display: flex;
+  align-items: center;
+  line-height: normal;
 }
 
 /* iOS collapses the whole value into one part; desktop WebKit and Chromium
@@ -263,6 +268,9 @@ input::-webkit-date-and-time-value {
   width: 100%;
   margin: 0;
   text-align: left;
+  /* The field's inside height (52 less its edges): in the middle of it even
+     where the control above is not laid out as a flex box. */
+  line-height: 50px;
 }
 
 input::-webkit-datetime-edit,

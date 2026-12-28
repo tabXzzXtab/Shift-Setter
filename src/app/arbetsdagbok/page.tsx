@@ -5,9 +5,10 @@ import Link from "next/link";
 import { AuthGate } from "@/components/auth-gate";
 import { ArbetsdagbokDocument } from "@/components/arbetsdagbok-document";
 import {
-  C, Card, IconButton, PrimaryButton, SecondaryButton, SoftField, SoftInput, SoftNotice,
+  C, Card, IconButton, PrimaryButton, SecondaryButton, SoftField, SoftNotice,
   SoftScreen, SoftSelect,
 } from "@/components/soft";
+import { DateField } from "@/components/date-field";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, stampToTime, stockholmToday, svDate } from "@/lib/dates";
 import { Bristsurvey, fetchGaps, hasGaps, type Gaps } from "@/components/bristsurvey";
@@ -92,9 +93,8 @@ function canSharePdf() {
  * the dashes still meet.
  */
 function RailLeg({
-  label, first, children,
+  first, children,
 }: {
-  label: string;
   /** The first leg's line runs downward out of its marker; the second's runs
    *  upward into it, across the 12px gap between them. */
   first?: boolean;
@@ -115,7 +115,7 @@ function RailLeg({
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        <SoftField label={label}>{children}</SoftField>
+        {children}
       </div>
     </div>
   );
@@ -584,16 +584,13 @@ function Arbetsdagbok() {
           </div>
 
           {/* From and to are one period, not two independent fields, so they are
-              drawn as a route: two markers on one dashed line. Side by side
-              they also broke the card -- a native date control keeps the width
-              its own text needs and runs out of anything narrower (SoftInput),
-              and half a phone is narrower. Down the rail each date gets the
-              full width it wanted. */}
-          <RailLeg label="Från och med" first>
-            <SoftInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              drawn as a route: two markers on one dashed line, each date with
+              the full width of the rail. */}
+          <RailLeg first>
+            <DateField label="Från och med" value={from} onChange={setFrom} alignRight />
           </RailLeg>
-          <RailLeg label="Till och med">
-            <SoftInput type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <RailLeg>
+            <DateField label="Till och med" value={to} onChange={setTo} alignRight />
           </RailLeg>
         </Card>
       </div>

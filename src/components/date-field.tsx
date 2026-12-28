@@ -41,8 +41,11 @@ const Arrow = ({ d }: { d: string }) => (
 );
 
 export function DateField({
-  label, help, name, value, onChange,
+  label, help, name, value, onChange, alignRight = false,
 }: {
+  /** The month card hangs from the field's right edge, for a field that does
+   *  not start at the card's left. */
+  alignRight?: boolean;
   label: string;
   help?: string;
   /** The FormData key; the hidden input carries it. */
@@ -96,7 +99,7 @@ export function DateField({
             value={words(value)}
             onChange={(e) => {
               const v = e.target.value.trim();
-              if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { onChange(v); setMonth(v.slice(0, 7)); }
+              if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { onChange(v); setOpen(false); }
             }}
             onFocus={show}
             onClick={show}
@@ -119,7 +122,7 @@ export function DateField({
           role="dialog"
           aria-label={`Välj ${label.toLowerCase()}`}
           data-date-picker
-          className="absolute left-0 top-full z-30 mt-2 w-[calc(100vw-68px)] max-w-[322px] rounded-[20px] p-4"
+          className={`absolute ${alignRight ? "right-0" : "left-0"} top-full z-30 mt-2 w-[calc(100vw-68px)] max-w-[322px] rounded-[20px] p-4`}
           style={{ background: C.surface, boxShadow: SHADOW.hero, color: C.ink }}
         >
           <div className="mb-3 flex items-center justify-between">

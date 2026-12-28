@@ -4,7 +4,7 @@ import { Suspense, memo, useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, PrimaryButton, SHADOW, SoftDialog, SoftNotice,
+  C, Card, PrimaryButton, SecondaryButton, SHADOW, SoftDialog, SoftNotice,
   SoftScreen, SoftToast,
 } from "@/components/soft";
 import { PaintCalendar } from "@/components/paint-calendar";
@@ -814,14 +814,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
           </p>
           <div className="space-y-[10px]">
             <PrimaryButton onClick={confirmReset}>Nollställ</PrimaryButton>
-            <button
-              type="button"
-              onClick={() => setShowResetDialog(false)}
-              className="w-full rounded-[14px] border py-[14px] text-[16px] font-semibold"
-              style={{ borderColor: C.border, color: C.ink }}
-            >
-              Avbryt
-            </button>
+            <SecondaryButton onClick={() => setShowResetDialog(false)}>Avbryt</SecondaryButton>
           </div>
         </SoftDialog>
       )}
@@ -1041,7 +1034,7 @@ function Skiftfabrik({ asked }: { asked: string | null }) {
                   type="button"
                   data-add-slot={day}
                   onClick={() => addSlot(day)}
-                  className="press-scale flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#f4f3f0] active:scale-[.985]"
+                  className="press-scale flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-[110ms] hover:bg-[#f4f3f0] active:scale-[.985]"
                   style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.ink }}
                 >
                   + Lägg till

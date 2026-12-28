@@ -201,7 +201,7 @@ export function HomeAdmin() {
                 <Link
                   key={a.href}
                   href={a.href}
-                  className="press-scale flex h-[54px] flex-1 items-center justify-center rounded-full text-[16px] font-bold transition-transform duration-[110ms] hover:bg-[#f4f3f0] active:scale-[.985]"
+                  className="press-scale flex h-14 flex-1 items-center justify-center rounded-full text-[17px] font-bold transition-transform duration-[110ms] hover:bg-[#f4f3f0] active:scale-[.985]"
                   style={{ letterSpacing: "-.2px", background: C.surface, border: `1px solid ${C.border}`, color: C.inkHover }}
                 >
                   {a.label}

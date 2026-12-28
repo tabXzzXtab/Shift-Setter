@@ -291,7 +291,7 @@ export function CompanyForm({
             {row?.logo_path && (
               <button
                 type="button" onClick={() => void dropLogo()} disabled={busy}
-                className="press-scale h-[44px] rounded-[10px] px-4 text-[15px] font-bold"
+                className="press-scale h-14 shrink-0 rounded-full px-5 text-[17px] font-bold"
                 style={{ background: C.panel2, color: C.ink }}
               >
                 Ta bort

@@ -188,7 +188,7 @@ function SuperScreen() {
                     data-enter={t.name}
                     onClick={() => void enter(t)}
                     disabled={busy !== null}
-                    className="press-scale h-[52px] shrink-0 rounded-[10px] px-[18px] text-[15px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
+                    className="press-scale h-14 shrink-0 rounded-full px-[18px] text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
                     style={{
                       background: busy === t.id ? C.panel2 : C.accent,
                       color: busy === t.id ? C.text2 : C.onAccent,

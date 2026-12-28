@@ -191,7 +191,7 @@ export function HomeArbetsledare() {
           {/* 66px, the one primary action on the screen. */}
           <Link
             href="/bekrafta"
-            className="press-scale flex h-[66px] w-full items-center justify-center rounded-[12px] text-[23px] font-extrabold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
+            className="press-scale flex h-14 w-full items-center justify-center rounded-full text-[17px] font-bold transition-[transform,background] duration-150 hover:bg-[#3a2a20] active:scale-[.985]"
             style={{ letterSpacing: "-.5px", background: C.accent, color: C.onAccent, boxShadow: SHADOW.action }}
           >
             Bekräfta pass
@@ -219,7 +219,7 @@ export function HomeArbetsledare() {
           <Link
             key={a.href}
             href={a.href}
-            className={`press-scale flex h-[60px] min-w-0 flex-1 items-center justify-center gap-[8px] rounded-[12px] text-[16px] font-bold transition-transform duration-[110ms] active:scale-[.985] ${
+            className={`press-scale flex h-14 min-w-0 flex-1 items-center justify-center gap-[8px] rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985] ${
               a.lead ? "hover:bg-[#3a2a20]" : "hover:bg-[#e9e8e4]"
             }`}
             style={

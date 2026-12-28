@@ -5,6 +5,8 @@ import {
   C, Card, EmptyState, PrimaryButton, SectionLabel, SecondaryButton, SHADOW,
   SoftField, SoftInput, SoftNotice, SoftSelect, SoftTextarea, Tag,
 } from "./soft";
+import { DateField } from "@/components/date-field";
+import { TimeField } from "@/components/time-wheel";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { hhmm } from "@/lib/dates";
 import { type Role } from "@/lib/account";
@@ -162,7 +164,7 @@ export function EventCard({
           type="button"
           onClick={onDelete}
           disabled={busy}
-          className="press-scale mt-3 h-[52px] w-full rounded-[12px] text-[16px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
+          className="press-scale mt-3 h-14 w-full rounded-full text-[17px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
           style={{ background: C.stopBg, color: C.stopInk, cursor: busy ? "not-allowed" : undefined }}
         >
           Ta bort
@@ -312,9 +314,7 @@ export function NyHandelse({
           />
         </SoftField>
 
-        <SoftField label="Datum">
-          <SoftInput type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
-        </SoftField>
+        <DateField label="Datum" value={eventDate} onChange={setEventDate} />
 
         <CheckRow label="Hela dagen" checked={allDay} onToggle={() => setAllDay((v) => !v)} />
 
@@ -322,16 +322,12 @@ export function NyHandelse({
             restores what was typed rather than blanking it; what is submitted
             is decided at save, not by what is on screen. */}
         {!allDay && (
-          <div className="flex min-w-0 gap-[10px]">
+          <div className="relative flex min-w-0 gap-[10px]">
             <div className="min-w-0 flex-1">
-              <SoftField label="Starttid">
-                <SoftInput type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-              </SoftField>
+              <TimeField label="Starttid" value={start} onChange={setStart} />
             </div>
             <div className="min-w-0 flex-1">
-              <SoftField label="Sluttid">
-                <SoftInput type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-              </SoftField>
+              <TimeField label="Sluttid" value={end} onChange={setEnd} />
             </div>
           </div>
         )}

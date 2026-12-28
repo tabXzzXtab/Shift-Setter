@@ -118,7 +118,7 @@ export function AgerarBanner() {
         type="button"
         onClick={() => void leave()}
         disabled={leaving}
-        className="press-scale shrink-0 rounded-[9px] px-[14px] py-[7px] text-[14px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
+        className="press-scale shrink-0 h-10 rounded-full px-[16px] text-[14px] font-bold transition-transform duration-[110ms] active:scale-[.985]"
         style={{ background: C.surface, color: C.ink }}
       >
         {leaving ? "Lämnar…" : "Lämna"}

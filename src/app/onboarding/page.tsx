@@ -257,6 +257,7 @@ function PinGate({ onPass }: { onPass: (pin: string) => void }) {
           className={`flex gap-[10px] ${refusals > 0 ? "animate-shake" : ""}`}
           role="group"
           aria-label={`Kod, ${LENGTH} siffror`}
+          data-hero-field
         >
           {digits.map((d, i) => (
             <input
@@ -277,7 +278,7 @@ function PinGate({ onPass }: { onPass: (pin: string) => void }) {
               inputMode="numeric"
               autoComplete="off"
               aria-label={`Siffra ${i + 1} av ${LENGTH}`}
-              className="h-[60px] min-w-0 flex-1 rounded-[10px] border-0 text-center text-[26px] font-extrabold outline-none focus:outline-2"
+              className="h-[60px] min-w-0 flex-1 rounded-[14px] border-0 text-center text-[26px] font-extrabold outline-none focus:outline-2"
               style={{
                 background: C.panel2,
                 color: C.ink,
