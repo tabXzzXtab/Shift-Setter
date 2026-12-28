@@ -303,7 +303,7 @@ before writing framework code.
 | `node scripts/long-doc-check.mjs` | Print a long Arbetsdagbok; assert no header/footer overlap |
 | `node scripts/pdf-download-check.mjs <from> <to> [projekt]` | Download the PDF; assert filename, pages, bands |
 | `npm run check:safe-area` | Edge to edge in WebKit at notch, Dynamic Island and web sizes: nothing under the clock or home indicator, overlays full screen, tour steps fit. Needs the build served on `BASE_URL`; `ONLY=island` runs one size in a minute |
-| `npm run check:app-feel` | What a phone's hand notices: Logga ut with an emulated native bridge, tap against scroll on Skiftfabrik's calendar, the date chips frame by frame, back after saving a project, Företaget's sides and logotype, bounce off under a sheet. Same build on `BASE_URL`; `ONLY=logout,strip` runs parts |
+| `npm run check:app-feel` | What a phone's hand notices: Logga ut with an emulated native bridge, Skiftfabrik's and Tillgänglighet's calendars by a finger's first direction (tap, sideways select across rows, vertical scroll), the date chips frame by frame, back after saving a project, Företaget's sides and logotype, bounce off under a sheet. Same build on `BASE_URL`; `ONLY=logout,strip` runs parts |
 | `npm run check:pdf-split` | A day taller than a page: splits at the footer, resumes under the header, loses nobody |
 
 Account creation runs through the `create-account` Edge Function, because it

@@ -125,7 +125,10 @@ const hoursOk = (card: CardState) => !card.customGap || parseHours(card.customGa
 
 const svNumber = (h: number) => String(Math.round(Math.max(0, h) * 100) / 100).replace(".", ",");
 
-/* ── DayPainter: Skapa Pass's calendar, tapped rather than dragged, past days allowed ── */
+/* ── DayPainter: Skapa Pass's calendar, past days allowed ──
+   The first direction of a touch decides (PaintCalendar `directional`): a tap toggles one day,
+   a sideways start selects every day the finger then passes, an up-or-down start only scrolls.
+   A drag adds days and never takes one away. */
 
 function DayPainter({
   selected, onToggle,
@@ -139,8 +142,8 @@ function DayPainter({
     <PaintCalendar
       month={month}
       onMonthChange={setMonth}
-      onPaint={onToggle}
-      tapOnly
+      onPaint={(date, how) => { if (how === "tap" || !selected.has(date)) onToggle(date); }}
+      directional
       look={(date) => {
         const on = selected.has(date);
         return {

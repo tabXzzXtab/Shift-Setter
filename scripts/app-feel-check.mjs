@@ -5,7 +5,9 @@
  *   logout   "Logga ut" clears the session and lands on /login, in a browser
  *            and with a stand-in for Capacitor's native bridge -- including a
  *            phone where push never answers, which is what TestFlight has
- *   calendar on Skiftfabrik a tap picks a day; a finger that moves does not
+ *   calendar on Skiftfabrik a finger's first direction decides: a tap toggles
+ *            a day, a sideways start selects every day passed, across rows
+ *            too, with the page still; an up-or-down start only scrolls
  *   back     Spara ändringar returns to the page before, with the toast on it,
  *            and to the project's own page when there is none
  *   foretag  side padding, and a wide and a tall logo shown whole
@@ -97,39 +99,103 @@ const T = {
     }));
   },
 
+  /** Tap, drag and scroll on both calendars. Chromium: real touch goes through CDP. */
   async calendar() {
-    // Chromium: real touch gestures go through CDP, where a scroll is a scroll.
-    const page = await phone(chromium);
-    await login(page, ADMIN);
-    await page.goto(`${BASE}/snabb/`);
-    const cell = (d) => page.locator("[data-date]").nth(d);
-    await cell(10).waitFor({ timeout: 20000 });
-    check(!(await page.getByText("egna tider per person").count()), "the subtitle is gone");
-    const picked = () => page.locator('[data-date][aria-label$=" vald"]:not([aria-label$="inte vald"])').count();
-    const cdp = await page.context().newCDPSession(page);
-    const finger = async (from, dx, dy, steps = 8) => {
-      const b = await from.boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2;
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-      for (let i = 1; i <= steps; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * i) / steps, y: y + (dy * i) / steps }] }); await page.waitForTimeout(12); }
-      // At rest before it lifts: with momentum left, the next touch stops the page and is no tap.
-      if (steps > 2) await page.waitForTimeout(120);
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await page.waitForTimeout(600);
-    };
-    await finger(cell(17), 0, -160);
-    check((await picked()) === 0, "a vertical scroll over the calendar picks nothing", `(${await picked()})`);
-    check((await page.evaluate(() => scrollY)) > 30, "and it scrolls the page");
-    await finger(cell(17), 120, 0);
-    check((await picked()) === 0, "a sideways drag picks nothing", `(${await picked()})`);
-    await finger(cell(17), 0, 14, 2);
-    check((await picked()) === 0, "14 px of movement picks nothing", `(${await picked()})`);
-    await finger(cell(17), 0, 0, 1);
-    check((await picked()) === 1, "a tap picks one day", `(${await picked()})`);
-    await finger(cell(17), 0, -120);
-    check((await picked()) === 1, "a scroll over a picked day keeps it", `(${await picked()})`);
-    await finger(cell(17), 3, 2, 1);
-    check((await picked()) === 0, "a second tap, 4 px off, clears it", `(${await picked()})`);
-    await page.context().close();
+    const SIZES = [["notch", 390, 844], ["island", 393, 852], ["se", 375, 667]];
+    const CALENDARS = [["Skiftfabrik", ADMIN, "/snabb/", / vald$/, /inte vald$/], ["Tillgänglighet", WORKERS[3], "/min-kalender/", /kan jobba$/, /^$/]];
+    await Promise.all(CALENDARS.map(async ([title, who, path, yes, no]) => {
+      const first = await phone(chromium);
+      await login(first, who);
+      const storageState = await first.context().storageState();
+      await first.context().close();
+      for (const [size, width, height] of SIZES) {
+        const w = `${title} ${size}:`;
+        const page = await phone(chromium, { viewport: { width, height }, storageState });
+        // Answered here, so nothing is written to the worker's own calendar.
+        const saved = new Set();
+        await page.route("**/rest/v1/forval*", (r) => {
+          const q = r.request();
+          if (q.method() === "GET") return r.fulfill({ json: [] });
+          if (q.method() === "POST") for (const x of q.postDataJSON()) saved.add(x.work_date);
+          else for (const d of decodeURIComponent(q.url()).match(/\d{4}-\d\d-\d\d/g) ?? []) saved.delete(d);
+          return new Promise((go) => setTimeout(go, 150)).then(() => r.fulfill({ status: 201, json: [] }));
+        });
+        await page.goto(BASE + path);
+        await page.locator("[data-date]").nth(10).waitFor({ timeout: 20000 });
+        await page.getByRole("button", { name: /Nästa månad/i }).first().click();
+        if (path === "/snabb/") check(!(await page.getByText("egna tider per person").count()), `${w} the subtitle is gone`);
+        // Room to scroll in, whatever the screen's own length.
+        await page.evaluate(() => { const d = document.createElement("div"); d.style.height = "900px"; document.body.append(d); scrollTo(0, 60); });
+        await page.waitForTimeout(400);
+        const picked = async () => (await page.locator("[data-date]").evaluateAll((x) => x.map((e) => [e.dataset.date, e.getAttribute("aria-label")])))
+          .filter(([, l]) => yes.test(l) && !no.test(l)).map(([d]) => d);
+        const top = () => page.evaluate(() => Math.round(scrollY));
+        const cdp = await page.context().newCDPSession(page);
+        /** Through the points, one move about every `px`; at rest before it lifts. */
+        const finger = async (points, px = 9) => {
+          const send = (type, p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
+          await send("touchStart", points[0]);
+          for (let k = 1; k < points.length; k++) {
+            const [a, b] = [points[k - 1], points[k]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / px));
+            for (let i = 1; i <= n; i++) { await send("touchMove", [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]); await page.waitForTimeout(8); }
+          }
+          if (points.length > 1) await page.waitForTimeout(120);
+          await send("touchEnd");
+          await page.waitForTimeout(350);
+        };
+        /** Rows of whole weeks: date and centre of each day, where they are now. */
+        const weeks = async () => {
+          const c = await page.locator("[data-date]").evaluateAll((x) => x.map((e) => { const r = e.getBoundingClientRect(); return { d: e.dataset.date, y: r.top + r.height / 2, x: r.left + r.width / 2 }; }));
+          return Object.values(Object.groupBy(c, (q) => Math.round(q.y))).filter((r) => r.length === 7);
+        };
+        const at = (c) => [c.x, c.y];
+        const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+        const say = (a) => a.map((d) => d.slice(8)).join(",");
+
+        let r = await weeks(), y = await top();
+        await finger([at(r[1][2]), [r[1][2].x, r[1][2].y - 130]]);
+        check((await picked()).length === 0 && (await top()) > y + 60, `${w} a vertical swipe scrolls and selects nothing`, `${say(await picked())} moved ${(await top()) - y}`);
+
+        r = await weeks(); y = await top();
+        await finger([at(r[1][1]), [r[1][1].x, r[1][1].y + 60], [r[1][5].x, r[1][1].y + 60]]);
+        check((await picked()).length === 0 && (await top()) < y, `${w} a vertical start that turns sideways still only scrolls`, say(await picked()));
+
+        r = await weeks(); y = await top();
+        await finger([at(r[1][0]), at(r[1][6])]);
+        let want = r[1].map((q) => q.d);
+        check(same(await picked(), want) && (await top()) === y, `${w} a horizontal drag selects the week, page still`, `${say(await picked())} moved ${(await top()) - y}`);
+
+        await finger([at(r[1][5]), at(r[1][2])]);
+        check(same(await picked(), want), `${w} a drag over selected days keeps them`, say(await picked()));
+
+        await finger([at(r[1][3])]);
+        want = want.filter((d) => d !== r[1][3].d);
+        check(same(await picked(), want), `${w} a tap deselects one day`, say(await picked()));
+        await finger([at(r[1][3])]);
+        want.push(r[1][3].d);
+        check(same(await picked(), want), `${w} and a tap selects it again`, say(await picked()));
+        for (const q of r[1]) await finger([at(q)]);
+        check((await picked()).length === 0, `${w} seven taps clear the week`, say(await picked()));
+
+        r = await weeks(); y = await top();
+        await finger([at(r[0][1]), at(r[0][3]), at(r[2][3])]);
+        want = [r[0][1], r[0][2], r[0][3], r[1][3], r[2][3]].map((q) => q.d);
+        check(same(await picked(), want) && (await top()) === y, `${w} sideways, then down two rows: every day passed, page still`, `${say(await picked())} moved ${(await top()) - y}`);
+
+        await finger([at(r[1][6]), at(r[1][0])], 160);
+        want = [...new Set([...want, ...r[1].map((q) => q.d)])];
+        check(same(await picked(), want), `${w} a quick drag skips no day`, say(await picked()));
+
+        if (path === "/min-kalender/") {
+          for (const q of [r[2][0], r[2][1], r[2][0]]) { const t = [{ x: q.x, y: q.y }]; await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: t }); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await page.waitForTimeout(40); }
+          await page.waitForTimeout(1200);
+          want.push(r[2][1].d);
+          check(same(await picked(), want) && same(saved, want), `${w} what is shown is what was saved, quick taps too`, `shown ${say(await picked())} saved ${say([...saved])}`);
+        }
+        await page.screenshot({ path: `${ART}/calendar-${size}-${path.replaceAll("/", "")}.png` });
+        await page.context().close();
+      }
+    }));
   },
 
   /** The date chips: tapped through and swiped, measured on every frame. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { C, Segmented, SoftNotice } from "./soft";
-import { PaintCalendar } from "./paint-calendar";
+import { PaintCalendar, type PaintHow } from "./paint-calendar";
 import { derivesTenant, getSupabase } from "@/lib/supabase/client";
 import { addDays, stockholmToday } from "@/lib/dates";
 import { useAccount } from "@/lib/account";
@@ -22,8 +22,10 @@ type Marks = Record<string, Mark>;
  * component, so the two cannot drift into two calendars that write the same
  * table differently.
  *
- * The grid and the gesture come from PaintCalendar, shared with the leader's
- * day picker: one interaction, so one place it can be wrong.
+ * The grid and the gesture come from PaintCalendar, shared with Skiftfabrik and
+ * the leader's day picker: one interaction, so one place it can be wrong. A tap
+ * toggles a day; a sideways drag marks days and never clears one; an
+ * up-or-down start only scrolls (owner, 2026-12-28).
  *
  * The three states are told apart by fill, not by colour alone: solid accent
  * is can-work, a ringed stop fill is cannot, panel is unsaid.
@@ -44,7 +46,11 @@ export function Tillganglighet() {
   // The write happens in an effect rather than in the pointer-up handler: the
   // handler's closure holds the marks from before the gesture settled, and a
   // ref cannot be read during render to get around that.
-  const [pendingWrite, setPendingWrite] = useState(false);
+  // A count and not a flag: a gesture that ends while the last one is still
+  // being written must be written too.
+  const [gestures, setGestures] = useState(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const waiting = useRef(0);
 
   const workerId = account?.worker_id ?? null;
   const first = `${month}-01`;
@@ -80,21 +86,21 @@ export function Tillganglighet() {
     return () => { active = false; };
   }, [workerId, first, daysInMonth]);
 
-  function paint(date: string) {
+  function paint(date: string, how: PaintHow) {
+    if (how === "drag" && marks[date] === mode) return;   // a drag never clears
     touched.current.add(date);
     setMarks((m) => {
       const next = { ...m };
-      if (next[date] === mode) delete next[date];   // over it again to clear
+      if (how === "tap" && next[date] === mode) delete next[date];   // over it again to clear
       else next[date] = mode;
       return next;
     });
   }
 
-  async function commit(now: Marks) {
+  function commit(now: Marks) {
     if (!workerId || touched.current.size === 0) return;
     setSaving(true);
     setError(null);
-    const sb = getSupabase();
 
     // Take the gesture's days AND clear immediately. Clearing after the await
     // swallows a second gesture that starts while this write is in flight --
@@ -102,6 +108,18 @@ export function Tillganglighet() {
     // and the calendar would silently forget them.
     const changed = [...touched.current];
     touched.current.clear();
+
+    // One after the other: marked and cleared again must land in that order.
+    waiting.current++;
+    queue.current = queue.current.then(() => write(workerId, changed, now)).catch((e: unknown) => {
+      setError(fel(e, "Dagarna kunde inte sparas. Försök igen när du har nät."));
+    }).finally(() => {
+      if (--waiting.current === 0) setSaving(false);
+    });
+  }
+
+  async function write(workerId: string, changed: string[], now: Marks) {
+    const sb = getSupabase();
 
     const toSet = changed.filter((d) => now[d] !== undefined);
     const toClear = changed.filter((d) => now[d] === undefined);
@@ -121,21 +139,13 @@ export function Tillganglighet() {
         .eq("worker_id", workerId).in("work_date", toClear);
       if (error) setError(fel(error, "Dagarna kunde inte avmarkeras. Försök igen när du har nät."));
     }
-
-    setSaving(false);
   }
 
   useEffect(() => {
-    if (!pendingWrite) return;
-    let active = true;
-    void (async () => {
-      await commit(marks);
-      if (active) setPendingWrite(false);
-    })();
-    return () => { active = false; };
-    // marks is settled by the time pendingWrite flips, so this runs once.
+    if (gestures > 0) commit(marks);
+    // marks is settled by the time the count moves, so this runs once a gesture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingWrite]);
+  }, [gestures]);
 
   if (!workerId) {
     return (
@@ -171,7 +181,8 @@ export function Tillganglighet() {
           month={month}
           onMonthChange={setMonth}
           onPaint={paint}
-          onPaintEnd={() => setPendingWrite(true)}
+          onPaintEnd={() => setGestures((n) => n + 1)}
+          directional
           look={(date) => {
             const mark = marks[date];
             const past = date < today;
