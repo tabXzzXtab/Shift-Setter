@@ -354,7 +354,7 @@ if (ROLES.includes("ledare")) {
 
   await step(page, "ledare-mina-pass-lista", async () => {
     await page.goto(`${BASE}/mina-pass/`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Kommande Pass", exact: true }).click();
+    await page.getByRole("button", { name: "Kommande", exact: true }).click();
     await page.waitForTimeout(700);
   });
 
@@ -425,7 +425,7 @@ if (ROLES.includes("arbetare")) {
 
   await step(page, "arbetare-mina-pass-lista", async () => {
     await page.goto(`${BASE}/mina-pass/`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Kommande Pass", exact: true }).click();
+    await page.getByRole("button", { name: "Kommande", exact: true }).click();
     await page.waitForTimeout(700);
   });
 

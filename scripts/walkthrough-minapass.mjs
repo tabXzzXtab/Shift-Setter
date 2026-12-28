@@ -2,7 +2,7 @@
 /**
  * Mina Pass, all three tabs.
  *
- *   Kommande Pass  -- grouped by day, future first, past above it
+ *   Kommande       -- grouped by day, future first, past above it
  *   Kalender       -- days worked filled, two projects told apart by FILL and
  *                     not by colour, tapping a day opening that day's shifts
  *   Tillgänglighet -- the availability calendar that was the Arbetsdagar page,
@@ -202,16 +202,16 @@ try {
 
   const toggle = page.getByRole("group", { name: "Visa som" });
   await toggle.waitFor({ timeout: 20000 });
-  const lista = toggle.getByRole("button", { name: "Kommande Pass", exact: true });
+  const lista = toggle.getByRole("button", { name: "Kommande", exact: true });
   const kalender = toggle.getByRole("button", { name: "Kalender", exact: true });
   const tillganglighet = toggle.getByRole("button", { name: "Tillgänglighet", exact: true });
   if ((await toggle.getByRole("button").count()) !== 3) {
     fail("the toggle does not offer exactly three tabs");
   }
   if ((await lista.getAttribute("aria-pressed")) !== "true") {
-    fail("Kommande Pass is not the default tab");
+    fail("Kommande is not the default tab");
   }
-  log("the toggle offers Kommande Pass, Kalender and Tillgänglighet, and Kommande Pass is the default");
+  log("the toggle offers Kommande, Kalender and Tillgänglighet, and Kommande is the default");
 
   for (const p of [P1, P2]) {
     await mustSee(page, p, `the list does not show ${p}`);

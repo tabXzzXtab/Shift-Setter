@@ -349,7 +349,7 @@ try {
 
   await stampBtn().click();
   await page.waitForFunction(
-    () => /Dina pass|Svara på pass|Stämpla In/.test(document.body.innerText),
+    () => /Inga pass att svara på|Acceptera\b|Stämpla In/.test(document.body.innerText),
     null, { timeout: 20000 },
   );
   log("stamping out finishes the day");

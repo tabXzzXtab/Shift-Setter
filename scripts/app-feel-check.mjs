@@ -264,6 +264,67 @@ const T = {
     }
   },
 
+  /** The worker's home, in each state it has, and Mina Pass's three tabs. Answers mocked: nothing is stamped. */
+  async hem() {
+    const first = await phone();
+    await login(first, WORKERS[3]);
+    const storageState = await first.context().storageState();
+    await first.context().close();
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
+    const shift = (over) => ({ id: "00000000-0000-0000-0000-000000000001", work_date: today, start_time: "07:00:00", end_time: "23:59:00", project_name: "Kvarteret Eken", site_address: "Storgatan 12, 111 23 Stockholm", clock_in: null, clock_out: null, cancelled_at: null, lunch_since: null, ...over });
+    const offer = { pass_id: "00000000-0000-0000-0000-000000000002", work_date: "2099-01-05", start_time: "07:00:00", end_time: "16:00:00", planned_hours: 8, project_name: "Villa Björken", site_address: "Björkvägen 3" };
+    const STATES = { idag: [[shift()], [offer]], inne: [[shift({ clock_in: new Date().toISOString() })], [offer]], kommande: [[shift({ work_date: "2099-01-04" })], [offer]], tomt: [[], []] };
+    const SIZES = [["320", 320, 568], ["se", 375, 667], ["notch", 390, 844], ["island", 393, 852], ["max", 440, 956], ["desktop", 1280, 800]];
+    await Promise.all(SIZES.map(async ([size, width, height]) => {
+      const page = await phone(webkit, { viewport: { width, height }, storageState });
+      let state = "idag";
+      // The query for the clock is bounded by today; a later shift is only in the other one.
+      await page.route("**/rest/v1/my_shift*", (r) => r.fulfill({ json: state === "kommande" && r.request().url().includes("lunch_since") ? [] : STATES[state][0] }));
+      await page.route("**/rest/v1/my_offer*", (r) => r.fulfill({ json: STATES[state][1] }));
+      const navAt = {};
+      for (state of Object.keys(STATES)) {
+        await page.goto(`${BASE}/`);
+        await page.getByText(state === "tomt" ? "Inga pass att svara på." : "Villa Björken").waitFor({ timeout: 20000 });
+        await page.getByText(state === "tomt" ? "Inga kommande pass" : "Kvarteret Eken").first().waitFor();
+        await page.waitForTimeout(500);
+        const m = await page.evaluate(() => {
+          const box = (e) => { const r = e?.getBoundingClientRect(); return r && { l: r.left, r: r.right, t: r.top, b: r.bottom, m: (r.top + r.bottom) / 2 }; };
+          const by = (sel, re) => [...document.querySelectorAll(sel)].find((e) => re.test(e.getAttribute("aria-label") ?? e.textContent));
+          const h = document.querySelector("h1"), range = document.createRange(); range.selectNodeContents(h);
+          return { h1: [...document.querySelectorAll("h1")].map((x) => x.textContent).join(), title: box(range), menu: box(by("button", /^Meny/)), bell: box(by("a,button", /^Notis/)),
+            card: box(document.querySelector("[data-nasta-empty], a[href*='maps.google']")), stamp: box(by("button", /^Stämpla (In|Ut)$/)), nav: box(by("a", /^Mina Pass/)), offer: box(by("div", /^Acceptera pass$/i)),
+            text: document.body.innerText, wide: document.documentElement.scrollWidth - innerWidth };
+        });
+        const w = `${size} ${state}:`;
+        const off = (m.title.l + m.title.r) / 2 - (m.menu.r + m.bell.l) / 2;
+        if (m.h1 !== "Hem" || Math.abs(off) > 1.5 || Math.abs(m.title.m - m.menu.m) > 1.5) bad(`${w} title ${m.h1} off ${off}, ${m.title.m - m.menu.m}`);
+        const stamps = state === "idag" || state === "inne";
+        const order = [m.menu, m.card, ...(stamps ? [m.stamp] : []), m.nav, m.offer];
+        if (order.some((x, i) => !x || (i && x.t < order[i - 1].b)) || Boolean(m.stamp) !== stamps) bad(`${w} order ${JSON.stringify(order)}`);
+        if (/Svara på pass|Se till att du är ledig/.test(m.text)) bad(`${w} the old lines are still there`);
+        if (m.wide > 0) bad(`${w} scrolls sideways`);
+        if (size !== "320" && stamps && m.stamp.b > height - 20) bad(`${w} Stämpla is below the fold at ${m.stamp.b}`);
+        navAt[state] = m.nav.t;
+        await page.screenshot({ path: `${ART}/hem-${size}-${state}.png` });
+      }
+      check(Math.abs(navAt.kommande - navAt.tomt) <= 4, `${size}: the home in four states; what is under Nästa pass stands still without one`, JSON.stringify(navAt));
+
+      await page.goto(`${BASE}/mina-pass/`);
+      const tabs = page.getByRole("group", { name: "Visa som" }).getByRole("button");
+      await tabs.first().waitFor({ timeout: 20000 });
+      check((await tabs.allTextContents()).join() === "Kommande,Kalender,Tillgänglighet", `${size}: the three tabs`, await tabs.allTextContents());
+      const spill = [];
+      for (let i = 0; i < 3; i++) {
+        await tabs.nth(i).click();
+        await page.waitForTimeout(150);
+        spill.push(...await tabs.evaluateAll((x) => { const g = x[0].parentElement.getBoundingClientRect(); return x.flatMap((b) => { const q = document.createRange(); q.selectNodeContents(b); const t = q.getBoundingClientRect(), r = b.getBoundingClientRect(); const room = Math.min(t.left - r.left, r.right - t.right); return room < 4 || r.right > g.right || r.left < g.left || t.height > 30 ? [`${b.textContent} ${room.toFixed(1)}`] : []; }); }));
+        await page.screenshot({ path: `${ART}/tabs-${size}-${i}.png` });
+      }
+      check(!spill.length, `${size}: every tab's word is inside its thumb`, spill.join(", "));
+      await page.context().close();
+    }));
+  },
+
   async back() {
     const page = await phone();
     await login(page, ADMIN);

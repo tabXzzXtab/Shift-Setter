@@ -157,15 +157,29 @@ export function useNextShift(): Next | undefined {
  * start_time and end_time are safe because my_shift coalesces own_start /
  * own_end over the pass's times -- the leader's card shows the leader's span.
  */
-export function SoftNastaPass() {
+export function SoftNastaPass({ large = false }: {
+  /** The arbetare's startsida, where this is the main view: a taller map, and
+   *  one height whether there is a shift, none, or no answer yet, so nothing
+   *  under it moves. */
+  large?: boolean;
+}) {
   const next = useNextShift();
+  const still = (text: string) => large ? (
+    <div
+      data-nasta-empty
+      className="flex min-h-[357px] items-center justify-center rounded-[15px] p-[22px] text-center text-[17px] font-semibold"
+      style={{ background: C.surface, boxShadow: SHADOW.group, color: C.text2 }}
+    >
+      {text}
+    </div>
+  ) : <EmptyState>{text}</EmptyState>;
 
   return (
     <>
       <SectionLabel>Nästa pass</SectionLabel>
 
-      {next === undefined && <EmptyState>Laddar…</EmptyState>}
-      {next === null && <EmptyState>Inga kommande pass.</EmptyState>}
+      {next === undefined && still("Laddar…")}
+      {next === null && still("Inga kommande pass")}
 
       {next && (
         <a
@@ -176,23 +190,23 @@ export function SoftNastaPass() {
           // is a day already held -- so it takes the group shadow, a shorter
           // map and Title M rather than the offer card's weight. Drawn at the
           // same size, the two read as equals and the eye has to choose.
-          className="block overflow-hidden rounded-[15px]"
+          className={`block overflow-hidden rounded-[15px] ${large ? "min-h-[357px]" : ""}`}
           style={{ background: C.surface, boxShadow: SHADOW.group }}
         >
           {next.address && (
             <div
-              className="mx-4 mt-4 h-[96px] overflow-hidden rounded-[9px]"
+              className={`mx-4 mt-4 overflow-hidden rounded-[9px] ${large ? "h-[158px]" : "h-[96px]"}`}
               style={{ background: C.panel, boxShadow: "inset 0 0 0 1px rgba(36,24,15,.06)" }}
             >
               <ProjectMap address={next.address} />
             </div>
           )}
           <div className="px-5 pb-5 pt-4">
-            <div className="mb-4 flex items-baseline justify-between gap-3">
-              <div className="text-[18px] font-bold" style={{ letterSpacing: "-.4px" }}>
+            <div className={large ? "mb-4 space-y-[2px]" : "mb-4 flex items-baseline justify-between gap-3"}>
+              <div className={`${large ? "text-[21px]" : "text-[18px]"} font-bold`} style={{ letterSpacing: "-.4px" }}>
                 {next.project}
               </div>
-              <span className="text-right text-[15px] font-medium" style={{ color: C.text2 }}>
+              <span className={`${large ? "block" : "text-right"} text-[15px] font-medium`} style={{ color: C.text2 }}>
                 {next.address}
               </span>
             </div>

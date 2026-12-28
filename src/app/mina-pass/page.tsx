@@ -48,7 +48,7 @@ function hoursLine(s: Shift): string {
 /**
  * Mina Pass -- every shift this worker holds, and the days they can be given.
  *
- * THREE TABS, TWO SUBJECTS. Kommande Pass and Kalender are the same rows read
+ * THREE TABS, TWO SUBJECTS. Kommande and Kalender are the same rows read
  * two ways: the list answers "where am I tomorrow" without counting squares,
  * the grid answers "how much did I work in October", and both read the same
  * rows so they cannot disagree. Tillgänglighet is the other subject -- not
@@ -117,7 +117,7 @@ function MinaPass() {
           value={view}
           onChange={setView}
           options={[
-            { value: "kommande" as View, label: "Kommande Pass" },
+            { value: "kommande" as View, label: "Kommande" },
             { value: "kalender" as View, label: "Kalender" },
             { value: "tillganglighet" as View, label: "Tillgänglighet" },
           ]}
@@ -253,7 +253,7 @@ function SectionKicker({ children, faded }: { children: ReactNode; faded?: boole
  * which lays the day out on its timeline -- read-only for an arbetare, with a
  * + for passes for an arbetsledare. It used to open a short summary under the
  * grid, which meant scrolling to read it. Filed hours (invariant 10) are
- * shown on the Kommande Pass tab.
+ * shown on the Kommande tab.
  *
  * NO PER-PROJECT MARK, which is a change the handoff makes deliberately: every
  * day holding a shift gets the same pale fill and the same accent dot, and

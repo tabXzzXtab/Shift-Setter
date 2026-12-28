@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { SoftNastaPass } from "./nasta-pass-card";
 import { OfferStack, type Offer } from "./offer-stack";
-import { GroupedList, HomeTitle, NewDot, SignOut, SoftSheet } from "./soft";
+import { GroupedList, NewDot, SignOut, SoftSheet } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, passEndAt, stampToTime, stockholmToday } from "@/lib/dates";
 import { stampGate } from "@/lib/geo";
@@ -81,9 +81,10 @@ const Chevron = () => (
 /**
  * The arbetare's startsida.
  *
- * Clocking is the whole top of the screen because it is the only thing anyone
- * does standing in the rain with one glove off. Everything else can be two
- * presses away; this cannot be one.
+ * Nästa pass is the first thing on it and the largest (owner, 2026-12-28).
+ * Clocking comes straight under, on the days there is a shift to stamp: it is
+ * the only thing anyone does standing in the rain with one glove off, so it is
+ * never further away than the card it belongs to.
  *
  * THE STAMP IS THE SERVER'S. clock_in() and clock_out() write now() in the
  * database and this screen sends no time at all -- a phone running ten minutes
@@ -341,6 +342,10 @@ export function HomeArbetare() {
           {unseenOpen && <NewDot className="absolute -right-[3px] -top-[3px]" />}
         </button>
 
+        <h1 className="min-w-0 flex-1 text-center text-[18px] font-bold" style={{ letterSpacing: "-.3px" }}>
+          Hem
+        </h1>
+
         <div className="flex items-center gap-2">
           <NotisBell />
           <button
@@ -359,31 +364,19 @@ export function HomeArbetare() {
         </div>
       </div>
 
-      {/* The two lines, from the state of the screen: the stamp when there is
-          one to make, the offer when there is not, and nothing to check when
-          there is nothing to do. */}
-      <HomeTitle
-        title={
-          shift && onLunch ? "Lunchpaus"
-            : shift && clockedIn ? "Stämpla ut"
-            : shift ? "Stämpla in"
-              : front ? "Svara på pass"
-                : "Dina pass"
-        }
-        line={
-          shift && onLunch ? `Lunch sedan ${lunchFrom}. Tryck Fortsätt Passet när du är tillbaka.`
-            : shift && clockedIn ? "Stämpla ut innan du lämnar platsen."
-            : shift ? "Du måste vara inom 4 km från arbetsplatsen."
-              : front ? "Se till att du är ledig den dagen innan du accepterar."
-                : null
-        }
-      />
+      {/* ---- 2. nästa pass ------------------------------------------------
+          First and largest: where they are next is what a worker opens the
+          app for (owner, 2026-12-28). The same card the arbetsledare gets,
+          from the same component and the same rows, with a taller map. */}
+      <div className="px-4 pt-[4px]">
+        <SoftNastaPass large />
+      </div>
 
       {/* Not in the handoff, which designs the happy path only. Kept in the
           same language: a panel, not a shout, because a stamp refused by the
           geofence is an ordinary answer and not a fault. */}
       {(error || note) && (
-        <div className="px-4 pt-[6px]">
+        <div className="px-4 pt-[14px]">
           <div
             className="rounded-[14px] p-[18px] text-[15px] font-medium"
             style={{ background: PANEL, color: error ? INK_HOVER : TEXT_2 }}
@@ -394,22 +387,15 @@ export function HomeArbetare() {
         </div>
       )}
 
-      {/* ---- 2. hero, the clock ------------------------------------------ */}
-      {/* NOTHING TO STAMP DRAWS NOTHING. The title above already says what to
-          do instead, and a panel saying there is no stamp only pushed the offer
-          below the fold. The hero comes back the moment there is a shift,
-          carrying Stämpla. */}
-      {shift !== null && (
-      <div className="px-4 pt-[6px]">
+      {/* ---- 3. the clock ------------------------------------------------ */}
+      {/* Only while there is a shift to stamp, straight under the shift it
+          stamps. Nothing to stamp draws nothing. */}
+      {shift && (
+      <div className="px-4 pt-[14px]">
         <div
           className="relative rounded-[16px] px-5 pb-[18px] pt-5"
           style={{ background: SURFACE, boxShadow: SHADOW_HERO }}
         >
-          {shift === undefined && (
-            <p className="text-[15px] font-medium" style={{ color: TEXT_2 }}>Laddar…</p>
-          )}
-
-          {shift && (
             <>
               {/*
                 The dot is the ONLY status indicator -- the handoff removed the
@@ -498,13 +484,19 @@ export function HomeArbetare() {
                   {onLunch ? "Stämpla Ut" : "Lunch Paus"}
                 </button>
               )}
+
+              {/* What to check before pressing. */}
+              <p className="mt-[12px] text-center text-[14px] font-medium" style={{ color: TEXT_2, textWrap: "pretty" }}>
+                {onLunch ? `Lunch sedan ${lunchFrom}. Tryck Fortsätt Passet när du är tillbaka.`
+                  : clockedIn ? "Stämpla ut innan du lämnar platsen."
+                    : "Du måste vara inom 4 km från arbetsplatsen."}
+              </p>
             </>
-          )}
         </div>
       </div>
       )}
 
-      {/* ---- 3. grouped nav ---------------------------------------------- */}
+      {/* ---- 4. grouped nav ---------------------------------------------- */}
       <div className="px-4 pt-[14px]">
         <div
           className="overflow-hidden rounded-[14px]"
@@ -529,40 +521,6 @@ export function HomeArbetare() {
             </div>
           ))}
         </div>
-      </div>
-
-      {/* ---- 3b. notiser är avstängda --------------------------------------
-          SUBTLE, AND NOT A CALL TO ACTION. The app cannot reopen the OS
-          dialog, so there is no button here that could work -- a tapped
-          "Tillåt" that did nothing would be worse than the quiet line. It sits
-          in the panel fill rather than an amber warn: nothing is wrong, a
-          setting is simply off, and the day's work is unaffected. It goes away
-          on its own when the setting changes, because it is drawn from the
-          live permission rather than from anything remembered. */}
-      {pushDenied && (
-        <div className="px-4 pt-[26px]">
-          <div
-            data-push-denied
-            className="rounded-[14px] px-4 py-[14px]"
-            style={{ background: PANEL, color: TEXT_2 }}
-          >
-            <div className="text-[15px] font-bold" style={{ color: INK, letterSpacing: "-.2px" }}>
-              Notiser är avstängda
-            </div>
-            <div className="mt-[2px] text-[14px] font-medium" style={{ textWrap: "pretty" }}>
-              Du får inga aviseringar om nya pass eller ändringar. Slå på dem
-              för UrKoll i telefonens inställningar.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ---- 4. nästa pass ------------------------------------------------ */}
-      {/* The same card the arbetsledare gets, from the same component and the
-          same rows. It was written here first; it lives in nasta-pass-card
-          now so the two landing pages cannot drift apart. */}
-      <div className="px-4 pt-[26px]">
-        <SoftNastaPass />
       </div>
 
       {/* ---- 5. acceptera pass -------------------------------------------- */}
@@ -615,6 +573,32 @@ export function HomeArbetare() {
           />
         )}
       </div>
+
+      {/* ---- 6. notiser är avstängda --------------------------------------
+          SUBTLE, AND NOT A CALL TO ACTION. The app cannot reopen the OS
+          dialog, so there is no button here that could work -- a tapped
+          "Tillåt" that did nothing would be worse than the quiet line. It sits
+          in the panel fill rather than an amber warn: nothing is wrong, a
+          setting is simply off, and the day's work is unaffected. It goes away
+          on its own when the setting changes, because it is drawn from the
+          live permission rather than from anything remembered. */}
+      {pushDenied && (
+        <div className="px-4 pt-[26px]">
+          <div
+            data-push-denied
+            className="rounded-[14px] px-4 py-[14px]"
+            style={{ background: PANEL, color: TEXT_2 }}
+          >
+            <div className="text-[15px] font-bold" style={{ color: INK, letterSpacing: "-.2px" }}>
+              Notiser är avstängda
+            </div>
+            <div className="mt-[2px] text-[14px] font-medium" style={{ textWrap: "pretty" }}>
+              Du får inga aviseringar om nya pass eller ändringar. Slå på dem
+              för UrKoll i telefonens inställningar.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ---- the two sheets ------------------------------------------------
           The handoff draws a menu as a bottom sheet, not a panel from the top:

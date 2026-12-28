@@ -407,8 +407,9 @@ export function MonthCard({
  * TWO DENSITIES, chosen by how many options there are rather than by a prop.
  * A third thumb takes a 360px phone's share of the track from ~150px to ~104px,
  * and "Tillgänglighet" at 15px does not fit that -- it wraps to two lines and
- * spills out of the 44px height. So three or more drop to 13px and lose their
- * horizontal padding, which is enough for the longest label this app has. It
+ * spills out of the 44px height. So three or more drop to 13px and share the
+ * track by the length of their words, not equally: with thirds the longest
+ * label spilled out of its thumb while the shortest had room to spare. It
  * is not a prop because the caller cannot see the width it is being drawn at,
  * and a switch that fits on one screen and breaks on the next is worse than
  * one size the component picks for itself.
@@ -439,8 +440,8 @@ export function Segmented<T extends string>({
             aria-current={on ? "page" : undefined}
             aria-pressed={on}
             onClick={() => onChange(o.value)}
-            className={`flex h-11 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-[9px] ${
-              tight ? "px-[2px] text-[13px]" : "text-[15px]"
+            className={`flex h-11 items-center justify-center whitespace-nowrap rounded-[9px] ${
+              tight ? "flex-auto px-[6px] text-[13px]" : "min-w-0 flex-1 text-[15px]"
             } ${on ? "font-bold" : "font-semibold"}`}
             style={{
               letterSpacing: tight ? "-.2px" : "-.1px",
