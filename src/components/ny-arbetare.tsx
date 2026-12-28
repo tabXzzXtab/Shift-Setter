@@ -7,7 +7,7 @@ import {
 } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
-import { shareableOrigin } from "@/lib/native";
+import { accessLines, APP_LINE, shareableOrigin } from "@/lib/native";
 
 export type CreatedWorker = { worker_id: string; name: string; email: string };
 
@@ -83,7 +83,7 @@ export function NyArbetareForm({
   }
 
   function credentialBlock(pw: string) {
-    return `Länk: ${loginLink()}\nNamn: ${name.trim()}\nEmail: ${email.trim()}\nLösenord: ${pw}`;
+    return `${accessLines(loginLink())}\nNamn: ${name.trim()}\nEmail: ${email.trim()}\nLösenord: ${pw}`;
   }
 
   /**
@@ -252,7 +252,11 @@ export function NyArbetareForm({
               style={{ background: C.panel2 }}
             >
               <div>
-                <EntryLabel>Länk</EntryLabel>
+                <EntryLabel>App</EntryLabel>
+                <div className="text-[15px] font-semibold">{APP_LINE}</div>
+              </div>
+              <div>
+                <EntryLabel>Webb (Android och dator)</EntryLabel>
                 <div className="break-all text-[15px] font-semibold">{loginLink()}</div>
               </div>
               <div>

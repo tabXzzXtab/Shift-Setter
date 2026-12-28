@@ -6,7 +6,7 @@ import {
 } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
-import { shareableOrigin } from "@/lib/native";
+import { accessLines, APP_LINE, shareableOrigin } from "@/lib/native";
 import { isNative, shareNativeFile, writeNativeFile } from "@/lib/native-file";
 
 type Role = "arbetare" | "arbetsledare" | "admin";
@@ -41,7 +41,7 @@ function loginLink(): string {
 }
 
 function credentialBlock(acc: CreatedAccount): string {
-  return `Länk: ${loginLink()}\nNamn: ${acc.name}\nEmail: ${acc.email}\nLösenord: ${acc.password}`;
+  return `${accessLines(loginLink())}\nNamn: ${acc.name}\nEmail: ${acc.email}\nLösenord: ${acc.password}`;
 }
 
 // ---- Icons ------------------------------------------------------------------
@@ -78,8 +78,8 @@ const TrashRowIcon = () => (
 async function downloadCSV(accounts: CreatedAccount[]) {
   const link = loginLink();
   const rows = [
-    ["Namn", "E-post", "Lösenord", "Länk"],
-    ...accounts.map((a) => [a.name, a.email, a.password, link]),
+    ["Namn", "E-post", "Lösenord", "App", "Webb"],
+    ...accounts.map((a) => [a.name, a.email, a.password, APP_LINE, link]),
   ];
   const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
   if (isNative()) {

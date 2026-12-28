@@ -7,7 +7,7 @@ import {
   SoftInput, SoftNotice, Tag,
 } from "@/components/soft";
 import { fel } from "@/lib/fel";
-import { shareableOrigin } from "@/lib/native";
+import { accessLines, shareableOrigin } from "@/lib/native";
 
 /**
  * Onboarding -- the PIN gate, and the route chosen behind it.
@@ -548,7 +548,7 @@ function SignupForm({
 
   function credentialBlock(pw: string) {
     return [
-      `Länk: ${shareableOrigin()}/login/`,
+      accessLines(`${shareableOrigin()}/login/`),
       `Företag: ${company.trim()}`,
       `Namn: ${adminName.trim()}`,
       `Email: ${adminEmail.trim()}`,

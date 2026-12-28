@@ -16,6 +16,19 @@ export function isNative(): boolean {
 }
 
 /**
+ * Where a new person gets UrKoll, for the text an admin sends them with their
+ * login. The app first; urkoll.se for everyone without an iPhone, and until
+ * the app is on the phone. One sentence in one place, used by onboarding, Ny
+ * arbetare and Ny arbetare (flera).
+ */
+export const APP_LINE = "Ladda ner UrKoll från App Store (iPhone)";
+
+/** The first two lines of every login text: the app, then the web. */
+export function accessLines(webUrl: string): string {
+  return `App: ${APP_LINE}\nWebb (Android och dator): ${webUrl}`;
+}
+
+/**
  * The origin to put in a link somebody else will open. The browser's own
  * origin on the web (so a preview or localhost build links to itself), the
  * public site on a phone.
