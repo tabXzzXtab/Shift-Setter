@@ -123,8 +123,11 @@ export function DaySwipe({ date, onDate, render, ref }: {
       if (!was || was.mode !== "swipe" || !was.side) return;
       const { date: from, onDate: set, slide: run } = live.current;
       // Up to the lift itself, so a finger held still first has no speed left.
-      const from0 = was.trail.find((p) => at - p.t <= FLICK_MS), last = was.trail[was.trail.length - 1];
-      const v = from0 && at > from0.t ? (last.x - from0.x) / (at - from0.t) : 0;
+      // Where the finger was when the window opened is the last point BEFORE it:
+      // starting from the first one inside lost that stretch, and a flick a
+      // hair longer than the window snapped back.
+      const early = was.trail.filter((p) => at - p.t >= FLICK_MS).pop() ?? was.trail[0], last = was.trail[was.trail.length - 1];
+      const v = at > early.t ? (last.x - early.x) / Math.min(at - early.t, FLICK_MS) : 0;
       const flicked = Math.abs(v) > FLICK && Math.sign(v) === Math.sign(was.dx);
       const change = lifted && (Math.abs(was.dx) > COMMIT_AT || flicked);
       if (change) run(-was.side * el.clientWidth, () => set(addDays(from, was.side as number)));
