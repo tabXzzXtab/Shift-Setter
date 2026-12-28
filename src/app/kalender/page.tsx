@@ -87,7 +87,7 @@ function Skiftkalender() {
         .from("pass")
         // The plain FK, named: pass carries M1's composite one too, and an
         // unhinted embed is ambiguous. See pendingDays() for the whole reason.
-        .select("id, project_id, work_date, project!pass_project_id_fkey(name)")
+        .select("id, project_id, work_date, project!pass_project_id_fkey!inner(name)")
         .is("deleted_at", null)
         .gte("work_date", first)
         .lte("work_date", addDays(first, daysInMonth - 1))

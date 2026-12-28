@@ -162,7 +162,7 @@ export function DagPanel({ date, heading = true, project }: {
         .from("pass")
         // The plain FK, named: pass carries M1's composite one too, and an
         // unhinted embed is ambiguous. See pendingDays() for the whole reason.
-        .select("id, project_id, start_time, end_time, planned_hours, break_minutes, hours_manual, headcount, project!pass_project_id_fkey(name)")
+        .select("id, project_id, start_time, end_time, planned_hours, break_minutes, hours_manual, headcount, project!pass_project_id_fkey!inner(name)")
         .eq("work_date", date)
         .is("deleted_at", null)
         .order("start_time");

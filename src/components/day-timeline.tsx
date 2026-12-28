@@ -145,7 +145,7 @@ async function readDay(date: string, readOnly: boolean): Promise<Day> {
   // The people come with the pass, so a day is one round trip and not two.
   const [{ data: rows, error }, { data: evs }, { data: off }] = await Promise.all([
     sb.from("pass")
-      .select("id, project_id, start_time, end_time, headcount, project!pass_project_id_fkey(name), tilldelning!tilldelning_pass_id_fkey(source, released_at)")
+      .select("id, project_id, start_time, end_time, headcount, project!pass_project_id_fkey!inner(name), tilldelning!tilldelning_pass_id_fkey(source, released_at)")
       .eq("work_date", date)
       .is("deleted_at", null)
       .order("start_time"),

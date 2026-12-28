@@ -50,7 +50,7 @@ export function useMonthColour(month: string): (projectId: string) => string | n
       // no longer rests on the caller alone.
       const { data } = await getSupabase()
         .from("pass")
-        .select("project_id")
+        .select("project_id, project!pass_project_id_fkey!inner(id)")
         .is("deleted_at", null)
         .gte("work_date", `${month}-01`)
         .lt("work_date", next)
