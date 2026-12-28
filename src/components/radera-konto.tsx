@@ -22,13 +22,16 @@ import { ROLE_LABEL, type Role } from "@/lib/account";
  *   The company's last admin picks who takes over, and that person is made
  *   admin and the account deleted in one act (invariant 11).
  *
+ *   The last admin with nobody active left may go too, and the company is
+ *   shut: nothing is erased, and only the operator opens it again.
+ *
  * WHAT IT READS answers for the caller alone (public.my_account_deletion()),
  * and answers a paused account and one in an expired company too. Those two
  * screens draw this component for the same reason: they are the only thing
  * such a person can see.
  */
 
-type Status = { last_admin: boolean; company: string };
+type Status = { last_admin: boolean; company: string; alone: boolean };
 type Person = { id: string; name: string | null; role: Role };
 
 /** Your own account. */
@@ -67,17 +70,20 @@ export function RaderaMittKonto() {
   const close = () => { if (!busy) { setOpen(false); setError(null); setHeir(null); } };
 
   async function remove() {
-    if (!uid || !status || (status.last_admin && !heir)) return;
+    if (!uid || !status || (status.last_admin && !status.alone && !heir)) return;
     setBusy(true); setError(null);
     const sb = getSupabase();
-    let { error: err } = await sb.rpc("may_delete_account", { p_account: uid, p_new_admin: heir?.id });
+    let { error: err } = await sb.rpc("may_delete_account", {
+      p_account: uid, p_new_admin: heir?.id, p_close: status.alone,
+    });
     if (!err) {
       if (!(await deletePictures(uid))) { setBusy(false); setError(BILD_KVAR); return; }
       ({ error: err } = heir
         ? await sb.rpc("hand_over_and_delete_me", { p_new_admin: heir.id })
-        : await sb.rpc("delete_my_account"));
+        : await sb.rpc("delete_my_account", { p_close: status.alone }));
     }
-    if (err) {
+    // The first try got through and only its answer was lost: it is done.
+    if (err && !/no such account|already removed/.test(err.message)) {
       setBusy(false);
       setError(fel(err, "Kontot kunde inte raderas. Försök igen."));
       // Who is admin may have changed while the dialog was open.
@@ -102,15 +108,19 @@ export function RaderaMittKonto() {
     );
   }
   if (!status) return null;
-  const { last_admin: last, company } = status;
-  const alone = last && people.length === 0;
+  const { company, alone } = status;
+  /** Has to pick who takes over. */
+  const last = status.last_admin && !alone;
+  const nobody = last && people.length === 0;
 
   return (
     <div className="px-4 pt-[26px] text-left" data-radera-konto>
       <SectionLabel>Radera konto</SectionLabel>
       <Card radius={16} pad="p-[18px]">
         <p className="text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
-          {last
+          {alone
+            ? "Du är den enda aktiva i företaget. När ditt konto raderas stängs företaget. Allt arbete finns kvar."
+            : last
             ? "Du är företagets enda administratör. Innan ditt konto raderas väljer du vem som tar över."
             : "Din inloggning och dina kontaktuppgifter tas bort direkt. Timmar och pass du har arbetat finns kvar hos företaget."}
         </p>
@@ -122,16 +132,23 @@ export function RaderaMittKonto() {
       {open && (
         <SoftDialog label="Radera mitt konto" onDismiss={busy ? undefined : close}>
           <div className="text-[20px] font-bold" style={{ letterSpacing: "-.4px" }}>
-            {last ? "Vem tar över?" : "Radera ditt konto?"}
+            {last ? "Vem tar över?" : alone ? "Radera ditt konto och stäng företaget?" : "Radera ditt konto?"}
           </div>
           <div className="mt-2 text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
-            {alone ? (
+            {nobody ? (
               <p>
                 Det finns ingen annan aktiv person i {company} att lämna över till. Skapa ett konto
                 åt någon först.
               </p>
             ) : (
               <>
+                {alone && (
+                  <p>
+                    Ingen annan aktiv person finns i {company}, så företaget stängs när ditt konto
+                    raderas. Inget arbete raderas, men ingen kan logga in. Bara UrKoll kan öppna
+                    företaget igen, och det går inte att registrera på nytt.
+                  </p>
+                )}
                 {last && <p>Personen blir administratör för {company} när ditt konto raderas.</p>}
                 {last && (
                   <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Ny administratör">
@@ -153,7 +170,7 @@ export function RaderaMittKonto() {
                     })}
                   </div>
                 )}
-                <p className={last ? "mt-3" : ""}>
+                <p className={last || alone ? "mt-3" : ""}>
                   Du loggas ut direkt och kan aldrig logga in på kontot igen.
                 </p>
                 <p className="mt-3">
@@ -165,7 +182,9 @@ export function RaderaMittKonto() {
                   <strong style={{ color: C.ink }}>Det här finns kvar hos företaget:</strong> timmar
                   och pass du har arbetat, med ditt namn, som underlag för lön och bokföring. Har du
                   arbetat finns också personnummer, bankuppgifter och uppgifter om eget företag kvar
-                  tills administratören har markerat lönen som utbetald.
+                  {alone
+                    ? " i det stängda företaget. Kontakta UrKoll när de ska tas bort."
+                    : " tills administratören har markerat lönen som utbetald."}
                 </p>
               </>
             )}
@@ -174,12 +193,12 @@ export function RaderaMittKonto() {
           {error && <div className="pt-3"><SoftNotice tone="stop">{error}</SoftNotice></div>}
 
           <div className="mt-5 flex flex-col gap-[10px]">
-            {!alone && (
+            {!nobody && (
               <DangerButton solid disabled={busy || (last && !heir)} onClick={() => void remove()}>
-                {busy ? "Raderar…" : last ? "Lämna över och radera mig" : "Ja, radera mitt konto"}
+                {busy ? "Raderar…" : last ? "Lämna över och radera mig" : alone ? "Radera mig och stäng företaget" : "Ja, radera mitt konto"}
               </DangerButton>
             )}
-            <SecondaryButton onClick={close} disabled={busy}>{alone ? "Stäng" : "Avbryt"}</SecondaryButton>
+            <SecondaryButton onClick={close} disabled={busy}>{nobody ? "Stäng" : "Avbryt"}</SecondaryButton>
           </div>
         </SoftDialog>
       )}

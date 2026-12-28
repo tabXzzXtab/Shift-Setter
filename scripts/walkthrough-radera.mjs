@@ -7,7 +7,9 @@
  *   a paused account can do the same from the only screen it has;
  *   the admin is told, sees the name marked on the day, removes somebody from
  *     Konton, and clears the pay details when the pay has gone out;
- *   the last admin has to pick who takes over.
+ *   the last admin has to pick who takes over;
+ *   and with nobody left, is told the company is shut, which the operator can
+ *     open again from /super.
  *
  *   BASE_URL=http://localhost:4173 node scripts/walkthrough-radera.mjs
  *   SIZE=island|notch|web
@@ -211,7 +213,7 @@ try {
   let asked = null;
   const last = await signIn(people.admin, async (page) => {
     const answer = (body) => (r) => (r.request().method() === "OPTIONS" ? r.continue() : r.fulfill({ json: body, headers: { "access-control-allow-origin": "*" } }));
-    await page.route("**/rpc/my_account_deletion", answer([{ last_admin: true, company: home.name }]));
+    await page.route("**/rpc/my_account_deletion", answer([{ last_admin: true, company: home.name, alone: false }]));
     await page.route("**/rpc/handover_candidates", answer([{ id: people.sjalv.id, name: "Leo Ledare", role: "arbetsledare" }]));
     const asks = [];
     page.asks = asks;
@@ -237,6 +239,59 @@ try {
   await last.waitForURL(/\/login/, { timeout: 20000 });
   ok(last.asks[0]?.p_new_admin === people.sjalv.id && asked?.p_new_admin === people.sjalv.id,
     "the one they picked is the one who is asked for, before the picture goes and after");
+
+  // ---- nobody left: the company is shut (invariant 11) ----------------------
+  const cors = { "access-control-allow-origin": "*", "access-control-expose-headers": "*" };
+  const fake = (body, status = 200) => (r) => (r.request().method() === "OPTIONS" ? r.continue()
+    : r.fulfill(status === 204 ? { status, headers: cors } : { status, json: body, headers: cors }));
+  let pressed = 0;
+  const alone = await signIn(people.admin, async (page) => {
+    await page.route("**/rpc/my_account_deletion", fake([{ last_admin: true, company: home.name, alone: true }]));
+    await page.route("**/rpc/handover_candidates", fake([]));
+    await page.route("**/rpc/may_delete_account", fake(null, 204));
+    await page.route("**/rpc/delete_my_account", (r) => { if (r.request().method() !== "OPTIONS") pressed++; return fake("raderat")(r); });
+  });
+  await alone.goto(`${BASE}/konto/`, { waitUntil: "networkidle" });
+  await press(box(alone), "Radera mitt konto");
+  ok(/företaget stängs/.test(await dialog(alone).innerText()) && /Inget arbete raderas/.test(await dialog(alone).innerText()),
+    "with nobody left the dialog says the company is shut and nothing is erased");
+  await alone.shot("7-stanger");
+  await dialog(alone).getByRole("button", { name: "Radera mig och stäng företaget", exact: true }).click();
+  await alone.waitForURL(/\/login/, { timeout: 20000 });
+  ok(pressed === 1, "one press, and they are out");
+
+  const behind = await signIn(people.admin, async (page) => {
+    await page.route("**/rpc/tenant_status", fake([{ tenant_id: home.tenant_id, name: home.name, account_type: "sold", expires_at: null, expired: true, closed: true }]));
+  });
+  await behind.getByRole("heading", { name: "Företaget är stängt" }).waitFor({ timeout: 20000 });
+  await box(behind).getByRole("button", { name: "Radera mitt konto" }).waitFor({ timeout: 20000 });
+  ok(true, "somebody left behind reads that it is shut, and can still leave");
+  await behind.shot("8-stangt");
+
+  let opened = null;
+  const closedAt = "2026-12-28T10:00:00+00:00";
+  const op = await signIn(people.admin, async (page) => {
+    await page.route(/\/rest\/v1\/account\?.*super_admin/, (r) => fake(
+      (r.request().headers().accept ?? "").includes("vnd.pgrst.object") ? { super_admin: true } : [{ super_admin: true }])(r));
+    await page.route(/\/rest\/v1\/tenant\?/, (r) => fake([
+      { id: home.tenant_id, name: "Stängda Bygg AB", org_nr: "556000-0000", account_type: "sold", expires_at: null, closed_at: opened ? null : closedAt }])(r));
+    await page.route("**/rpc/reopen_tenant", (r) => {
+      if (r.request().method() !== "OPTIONS") opened = r.request().postDataJSON();
+      return fake(randomUUID())(r);
+    });
+  });
+  await op.goto(`${BASE}/super/`, { waitUntil: "networkidle" });
+  await op.getByRole("button", { name: "Öppna igen", exact: true }).click();
+  const confirm = dialog(op).getByRole("button", { name: "Öppna företaget", exact: true });
+  ok(await confirm.isDisabled(), "the operator cannot open it without a new admin");
+  await dialog(op).getByLabel("Namn").fill("Nya Admin");
+  await dialog(op).getByLabel("E-post").fill("ny@example.invalid");
+  await dialog(op).locator("#ny-losen").fill("langtlosen");
+  await op.shot("9-oppna");
+  await confirm.click();
+  await op.locator("[data-stangt]").waitFor({ state: "detached", timeout: 20000 });
+  ok(opened?.p_tenant === home.tenant_id && opened.p_name === "Nya Admin" && opened.p_email === "ny@example.invalid",
+    "and with one, the company is open again");
 } catch (e) {
   failed = e;
 } finally {
@@ -245,5 +300,5 @@ try {
   await db.end();
 }
 if (failed) { console.error(`\nFAILED: ${failed.message}\n`); process.exit(1); }
-console.log("\nOK: every kind of account can be deleted from inside the app, and the work stays.\n");
+console.log("\nOK: every kind of account can be deleted from inside the app, the work stays, and a shut company can be opened again.\n");
 process.exit(process.exitCode ?? 0);

@@ -96,6 +96,13 @@ const TABLE: [string, string][] = [
   ["only the last admin", "Företaget har en annan administratör nu. Stäng rutan och försök igen."],
   ["the new admin must be an active person", "Personen är inte aktiv i företaget längre. Välj någon annan."],
   ["the last admin appoints another admin first", "Du är företagets enda administratör. Välj först vem som tar över."],
+  ["the operator company always has an admin", "UrKolls eget företag måste ha en administratör. Lämna över till någon först."],
+  ["only the operator reopens a company", "Bara UrKoll kan öppna ett stängt företag."],
+  ["nobody else is left, so the company would be shut", "Du är den enda aktiva i företaget nu. Läs igen: företaget stängs när ditt konto raderas."],
+  ["the company is shut; the operator", "Företaget är stängt. Kontakta UrKoll för att öppna det igen."],
+  ["the end date of that company has passed", "Företagets slutdatum har passerat. Datumet måste ändras innan företaget kan öppnas."],
+  ["that company is not shut", "Företaget är redan öppet. Ladda om sidan."],
+  ["a new admin needs a name", "Fyll i namn, e-post och ett lösenord på minst åtta tecken."],
   ["the picture must be deleted before the account", "Profilbilden kunde inte tas bort, så kontot är kvar. Försök igen."],
   ["only an admin clears the pay details", "Bara en administratör kan ta bort bankuppgifterna."],
   ["this is the last active admin",
@@ -335,6 +342,10 @@ const TABLE: [string, string][] = [
  */
 export const UTGANGEN =
   "Din provperiod har gått ut. Kontakta oss för att fortsätta använda UrKoll.";
+
+/** Said when the company's last admin deleted their account. */
+export const STANGT =
+  "Företaget har ingen administratör längre. Allt arbete finns kvar. Kontakta UrKoll för att öppna företaget igen.";
 
 export function fel(error: unknown, fallback: string): string {
   const raw = textOf(error as Felkalla).trim();

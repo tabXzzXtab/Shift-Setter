@@ -290,6 +290,7 @@ column stamp_event.stamped_by uuid
 column stamp_event.tenant_id uuid NOT NULL
 column stamp_event.tilldelning_id uuid NOT NULL
 column tenant.account_type tenant_account_type NOT NULL
+column tenant.closed_at timestamp with time zone
 column tenant.created_at timestamp with time zone NOT NULL DEFAULT now()
 column tenant.expires_at timestamp with time zone
 column tenant.id uuid NOT NULL DEFAULT gen_random_uuid()
@@ -733,6 +734,7 @@ trig   headcount_guard on tilldelning -> tg_headcount_guard enabled=O
 trig   last_admin_guard on account -> tg_last_admin_guard enabled=O
 trig   login_deleted on auth.users -> tg_login_deleted enabled=O
 trig   no_overlapping_assignment on tilldelning -> tg_no_overlapping_assignment enabled=O
+trig   nobody_joins_a_shut_company on account -> tg_nobody_joins_a_shut_company enabled=O
 trig   notification_only_read on notification -> tg_notification_only_read enabled=O
 trig   notification_push on notification -> tg_notification_push enabled=O
 trig   notify_day_admin_confirmed on project_day -> tg_notify_day_admin_confirmed enabled=O
@@ -768,7 +770,7 @@ func   app.being_erased(p_target uuid) md5=fb1e0631d3998e6f7f9bc9bff980f2dc
 func   app.confirms_project(p_project uuid, p_work_date date) md5=46099961ff1935ecc58e80568426eb8b
 func   app.created_project(p_project uuid) md5=598f8bf9d52e3dfe8578a72ef447e971
 func   app.current_role() md5=9aac5306319ae740d224ff2203a64880
-func   app.current_tenant_id() md5=30d9746c7091b7a6b19947af943a8ff9
+func   app.current_tenant_id() md5=a04a4a16503d720885008175313422a7
 func   app.current_worker_id() md5=74dddcd603933dd85350f7d4fd99efdf
 func   app.day_leader_accounts(p_project uuid, p_work_date date) md5=1f7c7cfb8db352dc15a9ad61ae4b10a0
 func   app.fill_pass(p_pass uuid) md5=bbb0bbebb1a48b4fd9f488ada98d90f0
@@ -785,6 +787,7 @@ func   app.is_super_admin() md5=9511c246186e1c41d18a83fb356d40ca
 func   app.leads_project(p_project uuid) md5=f1d9360a0c4753413b5ac7fa20a587db
 func   app.lunch_seconds(p_tilldelning uuid, p_until timestamp with time zone) md5=42b8b776a7aff78a8c2c002901812f33
 func   app.my_account_exists() md5=306e66e2787ce5f5562c10f156b2f46c
+func   app.others_in_company(p_account uuid) md5=61d86b23897599d91a590b0ccafd140d
 func   app.owns_personal_event(p_event uuid) md5=53a2a7184e8ff014bc28b9ddef92da47
 func   app.pass_end_at(p_date date, p_start time without time zone, p_end time without time zone) md5=5cbed15c09406f178bd3175eac1980f4
 func   app.pass_hours(p_start time without time zone, p_end time without time zone, p_break integer) md5=355a240e83a836c1f53d0af0810d32d9
@@ -810,9 +813,10 @@ func   app.tg_clock_evidence() md5=6c33ff53dff91ccee095fa5abb4ec25d
 func   app.tg_confirmation_guard() md5=b7b70bc26a8536dc1db26a5d0ad5f1ce
 func   app.tg_handpick_is_an_arbetare() md5=ae1fa4cafeecff7403d574bc1acb9ec7
 func   app.tg_headcount_guard() md5=f670cf086f1ab865d3d818b75225c070
-func   app.tg_last_admin_guard() md5=44de8af11b6ff9528d320c169c3aee34
+func   app.tg_last_admin_guard() md5=2dd684da791703b6ca6477f10d1fb4e5
 func   app.tg_login_deleted() md5=689041cfb8e76fb03acabf5ffa827dd4
 func   app.tg_no_overlapping_assignment() md5=a6917b75c0aeecbf8fd19916a862ae79
+func   app.tg_nobody_joins_a_shut_company() md5=df7f876fbbb1edf16898f969ea38aa6d
 func   app.tg_notification_only_read() md5=e4d55d7a1adb07bd1bc95982a83a5b34
 func   app.tg_notification_push() md5=2655eef0e764b8dfad72544243a13cdb
 func   app.tg_notify_day_admin_confirmed() md5=ccb9359e62bd6af58d7c85f1b648e2ec
@@ -862,7 +866,7 @@ func   public.create_snabb_pass(p_project uuid, p_worker uuid, p_date date, p_st
 func   public.date_dist(date, date) md5=3983f43755ffa80d869985d91ee8e538
 func   public.decline_offer(p_pass uuid) md5=04cb255b51e245bac2ecfb0106a3b2d7
 func   public.delete_account(p_account uuid) md5=efcd1a4be5288a399ad76e801a907689
-func   public.delete_my_account() md5=abbd80f8b0e879fa644ef7d46172cfb9
+func   public.delete_my_account(p_close boolean) md5=e58aa3b5827e85e78a843823c0ebdd7f
 func   public.delete_pass(p_pass uuid) md5=67099d2049be452c7345da20559621c3
 func   public.delete_project(p_project uuid, p_cancel_future boolean) md5=8af50a8a1e8e5fdf01ad604b89b35f0c
 func   public.enter_tenant(p_tenant uuid) md5=84fc57e9e813330d89270036ba81f7bd
@@ -1059,8 +1063,8 @@ func   public.leave_day_unsupervised(p_tilldelning uuid) md5=431f40ea74504337e2c
 func   public.make_worker_ansvarig(p_tilldelning uuid, p_worker uuid) md5=4be667eaebfcf47f4a23d6c80a23409e
 func   public.mark_notifications_read(p_ids uuid[]) md5=d35f0b2a7015545b3f6e3d68605b0051
 func   public.mark_tour_seen() md5=50a7074be0c8a1155188b1d23168f6ba
-func   public.may_delete_account(p_account uuid, p_new_admin uuid) md5=a72c8b9b290f435b136f237ab14facbc
-func   public.my_account_deletion() md5=e02b6351a8603de6c6b8eebd56a1526c
+func   public.may_delete_account(p_account uuid, p_new_admin uuid, p_close boolean) md5=76b36291e0d9043e3a0658186baead86
+func   public.my_account_deletion() md5=c435e099e0f7d8583cb08431c3071535
 func   public.note_pin_attempt(p_ip text) md5=bed4f7c8d09c8223c7b07c8297f99078
 func   public.oid_dist(oid, oid) md5=98f1ff8d3c8373653d6d3a2e298a7eba
 func   public.place_replacement(p_pass uuid, p_worker uuid) md5=163d23be215e0ccf6e882b5aaeaee43d
@@ -1068,11 +1072,12 @@ func   public.project_delete_impact(p_project uuid) md5=def4a1e6bb5d2862238fcb60
 func   public.register_push_token(p_token text, p_platform text) md5=6cd95f26b804eb022ce9863b4f94991b
 func   public.reject_day(p_project uuid, p_work_date date, p_note text) md5=5e4ec66b9ad25be694015c2db8afa0d2
 func   public.release_assignment(p_tilldelning uuid, p_reason release_reason) md5=31d9dbd6079a9529e785435d07a54b3c
+func   public.reopen_tenant(p_tenant uuid, p_name text, p_email text, p_password text) md5=c9b86f509e29c944c1000946c99bcd76
 func   public.replace_leader(p_tilldelning uuid, p_worker uuid) md5=f0ffb66be2966bab6e496b2e75af2a65
 func   public.stamp(p_tilldelning uuid, p_kind stamp_kind) md5=97d3531b1a07a55dd4fdbb4c2e9384b1
 func   public.swap_leaders(p_a uuid, p_b uuid) md5=63d79721d463aaa47add556da3014287
 func   public.swap_partners(p_tilldelning uuid) md5=25e16eee9af3a9571a01c1b718a824eb
-func   public.tenant_status() md5=c17f7938bd718e6c6057299822926284
+func   public.tenant_status() md5=cbc2fbaf50304de56565729bd22e9e50
 func   public.time_dist(time without time zone, time without time zone) md5=570a6afc92722fa17cb3fb725c661bb5
 func   public.transfer_confirmation(p_pass uuid, p_to_worker uuid) md5=546a0ce79eb607c83cc73e565e030340
 func   public.ts_dist(timestamp without time zone, timestamp without time zone) md5=cd9d836b7dd414c3713096792f16bf8d
@@ -1356,7 +1361,7 @@ funcdef app.being_erased(p_target uuid) security=definer volatile=stable config=
 funcdef app.confirms_project(p_project uuid, p_work_date date) security=definer volatile=stable config=search_path="" returns=boolean md5=41b2ca01ad67b6bf00c772b49f0c479b
 funcdef app.created_project(p_project uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=d97361c93a4212da75f547850615f611
 funcdef app.current_role() security=definer volatile=stable config=search_path="" returns=app_role md5=492215fe7393e33c1e4cb1fa4bf1468b
-funcdef app.current_tenant_id() security=definer volatile=stable config=search_path="" returns=uuid md5=da46801280c8ecedc8310df4000ed47c
+funcdef app.current_tenant_id() security=definer volatile=stable config=search_path="" returns=uuid md5=9a5d9025e7b8239ca6bea6c66d0bdc04
 funcdef app.current_worker_id() security=definer volatile=stable config=search_path="" returns=uuid md5=77f287ad12048a5b585e45f7a2e1d019
 funcdef app.day_leader_accounts(p_project uuid, p_work_date date) security=definer volatile=stable config=search_path="" returns=SETOF uuid md5=0f0cfaedf19301b52451d728af9462df
 funcdef app.fill_pass(p_pass uuid) security=definer volatile=volatile config=search_path="" returns=TABLE(filled integer, offered integer) md5=fc9920bd7fef140cf67af45fd369cf34
@@ -1373,6 +1378,7 @@ funcdef app.is_super_admin() security=definer volatile=stable config=search_path
 funcdef app.leads_project(p_project uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=855b172128a5d891554ebbe8b80893b7
 funcdef app.lunch_seconds(p_tilldelning uuid, p_until timestamp with time zone) security=definer volatile=stable config=search_path="" returns=numeric md5=3f469c4dbc3bdc8619176870d3cb547c
 funcdef app.my_account_exists() security=definer volatile=stable config=search_path="" returns=boolean md5=5ba82b4e16b975234b298fa592c1acfa
+funcdef app.others_in_company(p_account uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=92cb0d66f694bfc1be9180309983fcc2
 funcdef app.owns_personal_event(p_event uuid) security=definer volatile=stable config=search_path="" returns=boolean md5=fdc76986eacf825a24858f73629d117c
 funcdef app.pass_end_at(p_date date, p_start time without time zone, p_end time without time zone) security=invoker volatile=stable config=search_path="" returns=timestamp with time zone md5=5792689ae892924bf79a0078b34ce998
 funcdef app.pass_hours(p_start time without time zone, p_end time without time zone, p_break integer) security=invoker volatile=immutable config=search_path="" returns=numeric md5=a3feaf6006670cf3d81c0a7190ab54a2
@@ -1398,9 +1404,10 @@ funcdef app.tg_clock_evidence() security=definer volatile=volatile config=search
 funcdef app.tg_confirmation_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=04da9cd37390867027165cbeb7af074e
 funcdef app.tg_handpick_is_an_arbetare() security=definer volatile=volatile config=search_path="" returns=trigger md5=d92a232820c68d5c4030507e0893ac1c
 funcdef app.tg_headcount_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=0e575331ea5ecc8a9f0b290a7a5c2de3
-funcdef app.tg_last_admin_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=f9a6ea23232f35f31ae9e9526fbf6833
+funcdef app.tg_last_admin_guard() security=definer volatile=volatile config=search_path="" returns=trigger md5=b65e8110bcbe5c7c002c45b70053ec1f
 funcdef app.tg_login_deleted() security=definer volatile=volatile config=search_path="" returns=trigger md5=8191749650d3f18ceae207a3365742ad
 funcdef app.tg_no_overlapping_assignment() security=definer volatile=volatile config=search_path="" returns=trigger md5=7f643813676d0a9e142f3a2b7eddc74d
+funcdef app.tg_nobody_joins_a_shut_company() security=definer volatile=volatile config=search_path="" returns=trigger md5=5a7a467b8d936d849409d0f4deb3fc60
 funcdef app.tg_notification_only_read() security=invoker volatile=volatile config=search_path="" returns=trigger md5=b4402923e8fce70cf6de4b770ee6fdf5
 funcdef app.tg_notification_push() security=definer volatile=volatile config=search_path="" returns=trigger md5=4302e7c3a1398d4c269a3d01ec1ebe03
 funcdef app.tg_notify_day_admin_confirmed() security=definer volatile=volatile config=search_path="" returns=trigger md5=321ce9cfee5e64e604839a0f888710f4
@@ -1450,7 +1457,7 @@ funcdef public.create_snabb_pass(p_project uuid, p_worker uuid, p_date date, p_s
 funcdef public.date_dist(date, date) security=invoker volatile=immutable config=- returns=integer md5=053fc23cfc9549c4f7305a61bb68f309
 funcdef public.decline_offer(p_pass uuid) security=definer volatile=volatile config=search_path="" returns=void md5=59b359c76d6c1ca491f27e37e5647bfd
 funcdef public.delete_account(p_account uuid) security=definer volatile=volatile config=search_path="" returns=text md5=6180ee0b9f9eb0688d3a6e3499d05cda
-funcdef public.delete_my_account() security=definer volatile=volatile config=search_path="" returns=text md5=d8f1d224ef7e10e1a5f37c383fcd88fe
+funcdef public.delete_my_account(p_close boolean) security=definer volatile=volatile config=search_path="" returns=text md5=d85b682ead661fbb306a7480ec1afaea
 funcdef public.delete_pass(p_pass uuid) security=definer volatile=volatile config=search_path="" returns=void md5=151d431550a7838913500b9b626b2622
 funcdef public.delete_project(p_project uuid, p_cancel_future boolean) security=definer volatile=volatile config=search_path="" returns=void md5=768f7f1820440b3ebb1b52f03cbeb853
 funcdef public.enter_tenant(p_tenant uuid) security=definer volatile=volatile config=search_path="" returns=void md5=17ee54caca46a63a0224d072ab66300c
@@ -1647,8 +1654,8 @@ funcdef public.leave_day_unsupervised(p_tilldelning uuid) security=definer volat
 funcdef public.make_worker_ansvarig(p_tilldelning uuid, p_worker uuid) security=definer volatile=volatile config=search_path="" returns=void md5=86dfb6c56c216d46e6e8936926490e61
 funcdef public.mark_notifications_read(p_ids uuid[]) security=definer volatile=volatile config=search_path="" returns=integer md5=7a1154877b009d2da239458fa95073a1
 funcdef public.mark_tour_seen() security=definer volatile=volatile config=search_path="" returns=void md5=a1eb9933c79530f048f06482453b76ac
-funcdef public.may_delete_account(p_account uuid, p_new_admin uuid) security=definer volatile=stable config=search_path="" returns=void md5=b4a20eac42931a87b402d9b05046bba8
-funcdef public.my_account_deletion() security=definer volatile=stable config=search_path="" returns=TABLE(last_admin boolean, company text) md5=a675f2c4ab334a4f283e7b05046063ee
+funcdef public.may_delete_account(p_account uuid, p_new_admin uuid, p_close boolean) security=definer volatile=stable config=search_path="" returns=void md5=fde470f6d790d0bfc66fbd9afb776159
+funcdef public.my_account_deletion() security=definer volatile=stable config=search_path="" returns=TABLE(last_admin boolean, company text, alone boolean) md5=85de0b02065b013e4138bc8c63552a29
 funcdef public.note_pin_attempt(p_ip text) security=definer volatile=volatile config=search_path="" returns=text md5=54865e0b1d428911d913c47e12255683
 funcdef public.oid_dist(oid, oid) security=invoker volatile=immutable config=- returns=oid md5=997dbbedac9c532c2dfe9e61df3963bc
 funcdef public.place_replacement(p_pass uuid, p_worker uuid) security=definer volatile=volatile config=search_path="" returns=void md5=a4dc12da0b95490d39627820e6aab132
@@ -1656,11 +1663,12 @@ funcdef public.project_delete_impact(p_project uuid) security=definer volatile=s
 funcdef public.register_push_token(p_token text, p_platform text) security=definer volatile=volatile config=search_path="" returns=void md5=18ff73feef8fead7216ea2a523932253
 funcdef public.reject_day(p_project uuid, p_work_date date, p_note text) security=invoker volatile=volatile config=search_path="" returns=void md5=fb9d34f928f24f4f4c11265c0f5f9a28
 funcdef public.release_assignment(p_tilldelning uuid, p_reason release_reason) security=definer volatile=volatile config=search_path="" returns=TABLE(reopened boolean, filled integer, offered integer) md5=f806294614c82cac7a08d964eea01fcc
+funcdef public.reopen_tenant(p_tenant uuid, p_name text, p_email text, p_password text) security=definer volatile=volatile config=search_path="" returns=uuid md5=f9b94787273052234b049c9de950be47
 funcdef public.replace_leader(p_tilldelning uuid, p_worker uuid) security=definer volatile=volatile config=search_path="" returns=void md5=4891a709fadf5c63809f68ac4209441f
 funcdef public.stamp(p_tilldelning uuid, p_kind stamp_kind) security=definer volatile=volatile config=search_path="" returns=timestamp with time zone md5=b9d07c637a746fd64a0d044b33116177
 funcdef public.swap_leaders(p_a uuid, p_b uuid) security=definer volatile=volatile config=search_path="" returns=void md5=6a699de48f80a6e6a41ea010c41406ca
 funcdef public.swap_partners(p_tilldelning uuid) security=definer volatile=stable config=search_path="" returns=jsonb md5=cd9c68b70c37b62db3da621c3f78122a
-funcdef public.tenant_status() security=definer volatile=stable config=search_path="" returns=TABLE(tenant_id uuid, name text, account_type tenant_account_type, expires_at timestamp with time zone, expired boolean) md5=feb7eba3252adb6aae3862e50809ff19
+funcdef public.tenant_status() security=definer volatile=stable config=search_path="" returns=TABLE(tenant_id uuid, name text, account_type tenant_account_type, expires_at timestamp with time zone, expired boolean, closed boolean) md5=26ae602cfded0f1b7ea30253f2e809e2
 funcdef public.time_dist(time without time zone, time without time zone) security=invoker volatile=immutable config=- returns=interval md5=8801e6dea2facf63a20dd9a006954403
 funcdef public.transfer_confirmation(p_pass uuid, p_to_worker uuid) security=definer volatile=volatile config=search_path="" returns=void md5=aee3b36db1910501a7f40908ffc10b36
 funcdef public.ts_dist(timestamp without time zone, timestamp without time zone) security=invoker volatile=immutable config=- returns=interval md5=08531fe18b363d069feec1bdfcd04b64
@@ -1687,6 +1695,7 @@ grantfn app.is_super_admin() EXECUTE=PUBLIC,authenticated
 grantfn app.leads_project(p_project uuid) EXECUTE=authenticated
 grantfn app.lunch_seconds(p_tilldelning uuid, p_until timestamp with time zone) EXECUTE=PUBLIC,authenticated
 grantfn app.my_account_exists() EXECUTE=PUBLIC,authenticated
+grantfn app.others_in_company(p_account uuid) EXECUTE=(none)
 grantfn app.owns_personal_event(p_event uuid) EXECUTE=PUBLIC,authenticated
 grantfn app.pass_end_at(p_date date, p_start time without time zone, p_end time without time zone) EXECUTE=authenticated
 grantfn app.pass_hours(p_start time without time zone, p_end time without time zone, p_break integer) EXECUTE=PUBLIC,authenticated
@@ -1715,6 +1724,7 @@ grantfn app.tg_headcount_guard() EXECUTE=authenticated
 grantfn app.tg_last_admin_guard() EXECUTE=authenticated
 grantfn app.tg_login_deleted() EXECUTE=PUBLIC
 grantfn app.tg_no_overlapping_assignment() EXECUTE=PUBLIC,authenticated
+grantfn app.tg_nobody_joins_a_shut_company() EXECUTE=PUBLIC
 grantfn app.tg_notification_only_read() EXECUTE=PUBLIC
 grantfn app.tg_notification_push() EXECUTE=(none)
 grantfn app.tg_notify_day_admin_confirmed() EXECUTE=(none)
@@ -1764,7 +1774,7 @@ grantfn public.create_snabb_pass(p_project uuid, p_worker uuid, p_date date, p_s
 grantfn public.date_dist(date, date) EXECUTE=PUBLIC,anon,authenticated,postgres,service_role
 grantfn public.decline_offer(p_pass uuid) EXECUTE=PUBLIC,authenticated,service_role
 grantfn public.delete_account(p_account uuid) EXECUTE=anon,authenticated,service_role
-grantfn public.delete_my_account() EXECUTE=authenticated,service_role
+grantfn public.delete_my_account(p_close boolean) EXECUTE=authenticated,service_role
 grantfn public.delete_pass(p_pass uuid) EXECUTE=PUBLIC,authenticated,service_role
 grantfn public.delete_project(p_project uuid, p_cancel_future boolean) EXECUTE=anon,authenticated,service_role
 grantfn public.enter_tenant(p_tenant uuid) EXECUTE=anon,authenticated,service_role
@@ -1961,7 +1971,7 @@ grantfn public.leave_day_unsupervised(p_tilldelning uuid) EXECUTE=PUBLIC,anon,au
 grantfn public.make_worker_ansvarig(p_tilldelning uuid, p_worker uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.mark_notifications_read(p_ids uuid[]) EXECUTE=authenticated,service_role
 grantfn public.mark_tour_seen() EXECUTE=PUBLIC,anon,authenticated,service_role
-grantfn public.may_delete_account(p_account uuid, p_new_admin uuid) EXECUTE=authenticated,service_role
+grantfn public.may_delete_account(p_account uuid, p_new_admin uuid, p_close boolean) EXECUTE=authenticated,service_role
 grantfn public.my_account_deletion() EXECUTE=authenticated,service_role
 grantfn public.note_pin_attempt(p_ip text) EXECUTE=service_role
 grantfn public.oid_dist(oid, oid) EXECUTE=PUBLIC,anon,authenticated,postgres,service_role
@@ -1970,11 +1980,12 @@ grantfn public.project_delete_impact(p_project uuid) EXECUTE=authenticated,servi
 grantfn public.register_push_token(p_token text, p_platform text) EXECUTE=authenticated,service_role
 grantfn public.reject_day(p_project uuid, p_work_date date, p_note text) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.release_assignment(p_tilldelning uuid, p_reason release_reason) EXECUTE=PUBLIC,anon,authenticated,service_role
+grantfn public.reopen_tenant(p_tenant uuid, p_name text, p_email text, p_password text) EXECUTE=authenticated,service_role
 grantfn public.replace_leader(p_tilldelning uuid, p_worker uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.stamp(p_tilldelning uuid, p_kind stamp_kind) EXECUTE=authenticated,service_role
 grantfn public.swap_leaders(p_a uuid, p_b uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.swap_partners(p_tilldelning uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
-grantfn public.tenant_status() EXECUTE=anon,authenticated,service_role
+grantfn public.tenant_status() EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.time_dist(time without time zone, time without time zone) EXECUTE=PUBLIC,anon,authenticated,postgres,service_role
 grantfn public.transfer_confirmation(p_pass uuid, p_to_worker uuid) EXECUTE=PUBLIC,anon,authenticated,service_role
 grantfn public.ts_dist(timestamp without time zone, timestamp without time zone) EXECUTE=PUBLIC,anon,authenticated,postgres,service_role

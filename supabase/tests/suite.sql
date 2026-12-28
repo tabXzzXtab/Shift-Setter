@@ -6684,7 +6684,7 @@ delete from storage.objects where bucket_id = 'avatars' and name like (select v 
 select pg_temp.ok(
   not has_function_privilege('authenticated', 'app.shut_account(uuid)', 'execute')
   and not has_function_privilege('authenticated', 'app.tell_admins_deleted(uuid)', 'execute')
-  and not has_function_privilege('anon', 'public.delete_my_account()', 'execute')
+  and not has_function_privilege('anon', 'public.delete_my_account(boolean)', 'execute')
   and not has_function_privilege('anon', 'public.hand_over_and_delete_me(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.clear_pay_details(uuid)', 'execute'),
   'SHUT.internals_are_closed', 'the function that shuts an account must not be callable by a signed-in user');
@@ -6961,5 +6961,126 @@ select pg_temp.ok(
   (select w.name = 'Solo Admin' and w.deleted_at is not null and w.personnummer is null
    from public.worker w where w.account_id = '5050aaaa-0000-0000-0000-00000000000a'),
   'SOLO.the_name_outlives_the_login', 'a name that was only on the login is written down first');
+
+-- ---- nobody left to hand over to -------------------------------------------
+-- The arbetare who took over is alone now, but for somebody paused.
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000000', '5050aaaa-0000-0000-0000-00000000000d', 'authenticated', 'authenticated',
+        'solokvar@suite.test', '', now(), now(), now(), '{}'::jsonb, jsonb_build_object('name', 'Solo Kvar'));
+insert into public.account (id, role, active, tenant_id)
+values ('5050aaaa-0000-0000-0000-00000000000d', 'arbetare', true, '5050aaaa-0000-0000-0000-000000000000');
+
+set local role authenticated;
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000b');
+select pg_temp.rejects($$ select public.delete_my_account(true) $$, 'SOLO.not_while_somebody_active_is_left');
+select pg_temp.ok((select last_admin and not alone from public.my_account_deletion()),
+  'SOLO.not_alone_yet', 'one active colleague is enough to hand over to');
+reset role;
+update public.account set active = false where id = '5050aaaa-0000-0000-0000-00000000000d';
+create temporary table solo_before as
+select (select count(*) from public.tenant) as companies,
+       (select count(*) from public.project where tenant_id = '5050aaaa-0000-0000-0000-000000000000') as projects;
+
+-- Shut by hand is not a way past the guard: all three things or none.
+savepoint shut_only;
+update public.tenant set closed_at = now() where id = '5050aaaa-0000-0000-0000-000000000000';
+select pg_temp.rejects($$
+  update public.account set active = false where id = '5050aaaa-0000-0000-0000-00000000000b'
+$$, 'SOLO.a_shut_company_still_guards_its_admin');
+rollback to savepoint shut_only;
+
+-- The guard looks at each of its three conditions itself, whoever calls.
+savepoint guard_alone;
+select pg_temp.rejects($$
+  select app.shut_account('5050aaaa-0000-0000-0000-00000000000b')
+$$, 'SOLO.the_guard_wants_the_company_shut');
+update public.account set active = true where id = '5050aaaa-0000-0000-0000-00000000000d';
+update public.tenant set closed_at = now() where id = '5050aaaa-0000-0000-0000-000000000000';
+select pg_temp.rejects($$
+  select app.shut_account('5050aaaa-0000-0000-0000-00000000000b')
+$$, 'SOLO.the_guard_counts_colleagues');
+rollback to savepoint guard_alone;
+
+set local role authenticated;
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000b');
+select pg_temp.ok((select last_admin and alone from public.my_account_deletion()),
+  'SOLO.a_paused_colleague_is_nobody', 'somebody who cannot sign in cannot take over');
+select pg_temp.rejects($$ select public.delete_my_account() $$, 'SOLO.nobody_shuts_a_company_unasked');
+select public.delete_my_account(true);
+reset role;
+select pg_temp.ok(
+  (select closed_at is not null from public.tenant where id = '5050aaaa-0000-0000-0000-000000000000')
+  and not exists (select 1 from auth.users where id = '5050aaaa-0000-0000-0000-00000000000b'),
+  'SOLO.the_last_one_out_shuts_the_company', 'the login is gone and the company is shut');
+select pg_temp.ok(
+  (select b.companies = (select count(*) from public.tenant)
+      and b.projects > 0
+      and b.projects = (select count(*) from public.project where tenant_id = '5050aaaa-0000-0000-0000-000000000000')
+   from solo_before b),
+  'SOLO.shut_is_not_erased', 'every row the company had is still there');
+
+-- Somebody left behind, even one who is active, reads nothing and is told why.
+select pg_temp.rejects($$
+  update public.account set active = true where id = '5050aaaa-0000-0000-0000-00000000000d'
+$$, 'SOLO.nobody_joins_a_shut_company');
+savepoint left_behind;
+set constraints all immediate;
+alter table public.account disable trigger nobody_joins_a_shut_company;
+update public.account set active = true where id = '5050aaaa-0000-0000-0000-00000000000d';
+set local role authenticated;
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000d');
+select pg_temp.ok(app.current_tenant_id() is null and not exists (select 1 from public.worker_roster),
+  'SOLO.a_shut_company_reads_nothing', 'shut means what an expired trial means');
+select pg_temp.ok((select closed and expired from public.tenant_status()),
+  'SOLO.a_shut_company_says_so', 'the screen can say the company is shut');
+reset role;
+rollback to savepoint left_behind;
+
+-- ---- only the operator opens it again ---------------------------------------
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.rejects($$
+  select public.reopen_tenant('5050aaaa-0000-0000-0000-000000000000', 'Ny Admin', 'solony@suite.test', 'langtlosen')
+$$, 'SOLO.only_the_operator_reopens');
+reset role;
+
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000000', '5050aaaa-0000-0000-0000-00000000000e', 'authenticated', 'authenticated',
+        'solooperator@suite.test', '', now(), now(), now(), '{}'::jsonb, '{}'::jsonb);
+insert into public.tenant (id, name, org_nr, account_type)
+values ('5050bbbb-0000-0000-0000-000000000000', 'Suite Operator AB', '556000-0506', 'owner');
+-- The flag cannot be set from inside the app, which is the point of it.
+set constraints all immediate;
+alter table public.account disable trigger account_super_admin_insert_guard;
+insert into public.account (id, role, active, tenant_id, super_admin)
+values ('5050aaaa-0000-0000-0000-00000000000e', 'admin', true, '5050bbbb-0000-0000-0000-000000000000', true);
+alter table public.account enable trigger account_super_admin_insert_guard;
+
+set local role authenticated;
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000e');
+select pg_temp.rejects($$ select public.delete_my_account(true) $$, 'SOLO.the_operator_company_is_never_shut');
+select pg_temp.rejects($$
+  select public.reopen_tenant('5050bbbb-0000-0000-0000-000000000000', 'Ny Admin', 'solony@suite.test', 'langtlosen')
+$$, 'SOLO.an_open_company_is_not_reopened');
+reset role;
+savepoint expired;
+update public.tenant set expires_at = now() - interval '1 day' where id = '5050aaaa-0000-0000-0000-000000000000';
+set local role authenticated;
+select pg_temp.rejects($$
+  select public.reopen_tenant('5050aaaa-0000-0000-0000-000000000000', 'Ny Admin', 'solony@suite.test', 'langtlosen')
+$$, 'SOLO.a_passed_date_is_not_reopened');
+reset role;
+rollback to savepoint expired;
+set local role authenticated;
+select public.reopen_tenant('5050aaaa-0000-0000-0000-000000000000', 'Ny Admin', 'SoloNy@suite.test', 'langtlosen');
+reset role;
+select pg_temp.ok(
+  (select tn.closed_at is null from public.tenant tn where tn.id = '5050aaaa-0000-0000-0000-000000000000')
+  and (select a.role = 'admin' and a.active and a.tenant_id = '5050aaaa-0000-0000-0000-000000000000'
+         and u.encrypted_password = extensions.crypt('langtlosen', u.encrypted_password)
+       from auth.users u join public.account a on a.id = u.id where u.email = 'solony@suite.test'),
+  'SOLO.reopening_puts_an_admin_in', 'open again, with somebody in charge of it, in the company it was');
 
 select pg_temp.ok(true, 'SUITE.complete', 'every assertion passed');

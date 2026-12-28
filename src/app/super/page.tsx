@@ -5,7 +5,8 @@ import { svDate } from "@/lib/dates";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, EmptyState, SecondaryButton, SectionLabel, SoftNotice, SoftScreen, SoftSelect, Tag,
+  C, Card, EmptyState, PasswordInput, PrimaryButton, SecondaryButton, SectionLabel, SoftDialog, SoftField,
+  SoftInput, SoftNotice, SoftScreen, SoftSelect, Tag,
 } from "@/components/soft";
 import { ACTING_ROLE_KEY, HOME_FOR, type ActingRole } from "@/components/agerar-banner";
 import { getSupabase } from "@/lib/supabase/client";
@@ -18,6 +19,7 @@ type Tenant = {
   org_nr: string;
   account_type: "demo" | "sold" | "gift" | "owner";
   expires_at: string | null;
+  closed_at: string | null;
 };
 
 const TYPE_WORD: Record<Tenant["account_type"], string> = {
@@ -61,6 +63,8 @@ function SuperScreen() {
   const [role, setRole] = useState<Record<string, ActingRole>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<Tenant | null>(null);
+  const [tick, setTick] = useState(0);
 
   // super_admin is not on account_directory, so it is read from the row the
   // caller owns -- which M2a's account policy keeps readable whatever tenancy
@@ -82,7 +86,7 @@ function SuperScreen() {
     void (async () => {
       const { data, error } = await getSupabase()
         .from("tenant")
-        .select("id, name, org_nr, account_type, expires_at")
+        .select("id, name, org_nr, account_type, expires_at, closed_at")
         .order("account_type")
         .order("name");
       if (!live) return;
@@ -90,7 +94,7 @@ function SuperScreen() {
       setTenants((data ?? []) as Tenant[]);
     })();
     return () => { live = false; };
-  }, [isSuper]);
+  }, [isSuper, tick]);
 
   async function enter(t: Tenant) {
     setBusy(t.id); setError(null);
@@ -164,6 +168,14 @@ function SuperScreen() {
 
                 {/* A demo that has run out is the one thing about a tenancy
                     worth saying on a list rather than on its own screen. */}
+                {t.closed_at && (
+                  <div data-stangt={t.name} className="pt-[10px]">
+                    <div className="pb-[10px] text-[14px] font-semibold" style={{ color: C.text2 }}>
+                      Stängt {svDate(t.closed_at)}. Den sista administratören raderade sitt konto.
+                    </div>
+                    <SecondaryButton onClick={() => setOpening(t)}>Öppna igen</SecondaryButton>
+                  </div>
+                )}
                 {t.expires_at && (
                   <div className="pt-[6px] text-[13px] font-semibold" style={{ color: C.text2 }}>
                     Går ut {svDate(t.expires_at)}
@@ -202,7 +214,67 @@ function SuperScreen() {
           </div>
         </div>
       )}
+
+      {opening && (
+        <OppnaIgen
+          tenant={opening}
+          onClose={() => setOpening(null)}
+          onDone={() => { setOpening(null); setTick((n) => n + 1); }}
+        />
+      )}
     </SoftScreen>
+  );
+}
+
+/**
+ * Opening a shut company, with its new admin in the same act
+ * (public.reopen_tenant()): it is never open with nobody in charge.
+ */
+function OppnaIgen({ tenant, onClose, onDone }: { tenant: Tenant; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function open(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    const { error: err } = await getSupabase().rpc("reopen_tenant", {
+      p_tenant: tenant.id, p_name: name, p_email: email, p_password: password,
+    });
+    setBusy(false);
+    if (err) setError(fel(err, "Företaget kunde inte öppnas. Försök igen."));
+    else onDone();
+  }
+
+  return (
+    <SoftDialog label="Öppna företaget igen" onDismiss={busy ? undefined : onClose}>
+      <form onSubmit={(e) => void open(e)}>
+        <div className="text-[20px] font-bold" style={{ letterSpacing: "-.4px" }}>Öppna {tenant.name} igen?</div>
+        <p className="mt-2 pb-4 text-[15px] font-medium" style={{ color: C.text2 }}>
+          Företaget behöver en ny administratör. Allt arbete finns kvar.
+        </p>
+        <div className="flex flex-col gap-[14px]">
+          <SoftField label="Namn" htmlFor="ny-namn">
+            <SoftInput id="ny-namn" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+          </SoftField>
+          <SoftField label="E-post" htmlFor="ny-epost">
+            <SoftInput id="ny-epost" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+          </SoftField>
+          <SoftField label="Lösenord" help="Minst åtta tecken." htmlFor="ny-losen">
+            <PasswordInput id="ny-losen" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+          </SoftField>
+        </div>
+        {error && <div className="pt-3"><SoftNotice tone="stop">{error}</SoftNotice></div>}
+        <div className="mt-5 flex flex-col gap-[10px]">
+          <PrimaryButton type="submit" disabled={busy || !name.trim() || !email.trim() || password.length < 8}>
+            {busy ? "Öppnar…" : "Öppna företaget"}
+          </PrimaryButton>
+          <SecondaryButton onClick={onClose} disabled={busy}>Avbryt</SecondaryButton>
+        </div>
+      </form>
+    </SoftDialog>
   );
 }
 

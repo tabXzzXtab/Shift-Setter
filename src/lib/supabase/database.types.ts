@@ -1716,6 +1716,7 @@ export type Database = {
       tenant: {
         Row: {
           account_type: Database["public"]["Enums"]["tenant_account_type"]
+          closed_at: string | null
           created_at: string
           expires_at: string | null
           id: string
@@ -1725,6 +1726,7 @@ export type Database = {
         }
         Insert: {
           account_type: Database["public"]["Enums"]["tenant_account_type"]
+          closed_at?: string | null
           created_at?: string
           expires_at?: string | null
           id?: string
@@ -1734,6 +1736,7 @@ export type Database = {
         }
         Update: {
           account_type?: Database["public"]["Enums"]["tenant_account_type"]
+          closed_at?: string | null
           created_at?: string
           expires_at?: string | null
           id?: string
@@ -2379,7 +2382,7 @@ export type Database = {
       }
       decline_offer: { Args: { p_pass: string }; Returns: undefined }
       delete_account: { Args: { p_account: string }; Returns: string }
-      delete_my_account: { Args: never; Returns: string }
+      delete_my_account: { Args: { p_close?: boolean }; Returns: string }
       delete_pass: { Args: { p_pass: string }; Returns: undefined }
       delete_project: {
         Args: { p_cancel_future?: boolean; p_project: string }
@@ -2430,12 +2433,13 @@ export type Database = {
         Returns: undefined
       }
       may_delete_account: {
-        Args: { p_account: string; p_new_admin?: string }
+        Args: { p_account: string; p_close?: boolean; p_new_admin?: string }
         Returns: undefined
       }
       my_account_deletion: {
         Args: never
         Returns: {
+          alone: boolean
           company: string
           last_admin: boolean
         }[]
@@ -2476,6 +2480,10 @@ export type Database = {
           reopened: boolean
         }[]
       }
+      reopen_tenant: {
+        Args: { p_email: string; p_name: string; p_password: string; p_tenant: string }
+        Returns: string
+      }
       replace_leader: {
         Args: { p_tilldelning: string; p_worker: string }
         Returns: undefined
@@ -2493,6 +2501,7 @@ export type Database = {
         Args: never
         Returns: {
           account_type: Database["public"]["Enums"]["tenant_account_type"]
+          closed: boolean
           expired: boolean
           expires_at: string
           name: string

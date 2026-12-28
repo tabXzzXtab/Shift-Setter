@@ -487,6 +487,7 @@ The app does not record what has been paid, so nothing works it out: the admin p
 | A paused account, or one in a company whose time has run out | the same, from the only screen they can see |
 | An admin, for somebody else in their own company | Hitta ett konto, Ta bort (`delete_account`) |
 | The company's last admin | picks an active colleague, who is made admin and the caller deleted in one act (`hand_over_and_delete_me`) |
+| The last admin, with no other active person in the company | the same button, told that the company is shut (`delete_my_account`). See *The last one out* |
 
 **Pictures go first.** SQL may not delete a storage object, so the app asks `may_delete_account()` first (the same function the deletion itself runs, so a refusal costs nobody their picture), deletes the picture, and then calls the database, which refuses while one is left. A failure leaves the account as it was. A session that outlives its login cannot upload a new one: the storage policies ask whether the account still exists.
 
@@ -794,7 +795,7 @@ That block is the entire enforcement mechanism. The admin needs the document; on
 8. **Deleted projects, and workers removed without history, count nowhere.** An account deleted by its owner or an admin keeps its recorded work, which still counts.
 9. **Dates are Stockholm-anchored.** Month windows half-open. A shift must never file under the wrong month because UTC midnight hasn't arrived yet.
 10. **A worker sees their hours only once an Arbetsdagbok covering that date has been generated,** and the number shown is exactly what was filed. Confirmation alone is not enough: a confirmed day can still be edited at stage two, and a number that shrinks when someone corrects it is worse than no number. Until the document exists the worker is told which of the two states applies — not confirmed yet, or confirmed and waiting to be filed — rather than being shown a blank.
-11. **The last active admin cannot be removed, demoted, or paused.** Admin is the only role that can change a role, so admin is the one whose disappearance is unrecoverable: otherwise nobody can promote anyone back and the system needs direct database access to recover. Leaders are not scarce in this sense — the guard counts active admins, and it does not protect the last arbetsledare.
+11. **The last active admin cannot be removed, demoted, or paused.** Admin is the only role that can change a role, so admin is the one whose disappearance is unrecoverable: otherwise nobody can promote anyone back and the system needs direct database access to recover. Leaders are not scarce in this sense — the guard counts active admins, and it does not protect the last arbetsledare. The last admin may delete their login only when no other active user exists. The company is then shut, never erased, and only the operator can reopen it.
 
 ---
 
@@ -973,6 +974,38 @@ account that has been shut down does not count as one a company still has.
 Korperation's admins are not cover for a client's: being recoverable by the
 operator is not being recoverable, and the invariant is about getting back in
 without asking us.
+
+### The last one out
+
+The last admin may delete their login only when no other active user exists.
+The company is then shut, never erased, and only the operator can reopen it
+(owner, 2026-12-28). Somebody paused cannot sign in, so they are not an active
+user; anybody active is somebody to hand over to instead.
+
+`tenant.closed_at` is the mark, and `app.current_tenant_id()` treats it as it
+treats a passed date: nothing is left to read and no row is touched. It is its
+own column because `expires_at` is a date the operator sells. The last-admin
+guard lets one thing past: an account being deleted by `shut_account()`, in a
+company with nobody else active, that has been shut in the same transaction.
+Korperation (`owner`) is never shut this way.
+
+**Closing is said, not worked out.** Who else is in the company can change while
+the dialog is open, so the app sends `p_close` only when the dialog said the
+company is shut; without it the database refuses and the dialog is drawn again.
+Nobody becomes active in a shut company: an account created or unpaused at the
+same moment waits for the closing and is then refused.
+
+A paused person left behind reads **Företaget är stängt** (`tenant_status()`
+answers `closed`) and can still delete their own account. The organisation
+number stays taken, so the company cannot be registered again.
+
+`/super` prints **Stängt** with the date and offers **Öppna igen**: a name, an
+e-mail and a password for the new admin. `reopen_tenant()` makes that login and
+opens the company in one act, so it is never open with nobody in charge. A
+company whose end date has also passed is refused, because it would stay shut
+behind that date, and no screen moves the date. It is
+in the database because `create-account` puts a new person in the caller's own
+company, and the caller here is the operator.
 
 ## 6d. Onboarding — how a company gets in
 

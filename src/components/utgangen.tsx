@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { C, SHADOW } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
-import { UTGANGEN } from "@/lib/fel";
+import { STANGT, UTGANGEN } from "@/lib/fel";
 
 /**
- * The screen a tenancy meets the morning after its demo runs out.
+ * The screen a tenancy meets the morning after its demo runs out, and the one
+ * somebody left behind meets when the last admin has deleted their account and
+ * the company is shut (invariant 11).
  *
  * WHY THIS EXISTS AT ALL. The lockout is already complete without it:
  * app.current_tenant_id() returns NULL past the date, in_tenant() coalesces
@@ -36,7 +38,7 @@ import { UTGANGEN } from "@/lib/fel";
  */
 export function Utgangen({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
-  const [expired, setExpired] = useState<{ name: string } | null>(null);
+  const [expired, setExpired] = useState<{ name: string; closed: boolean } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -46,7 +48,7 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
       const { data } = await getSupabase().rpc("tenant_status");
       if (!live) return;
       const row = Array.isArray(data) ? data[0] : null;
-      setExpired(row?.expired ? { name: row.name } : null);
+      setExpired(row?.expired ? { name: row.name, closed: row.closed } : null);
     })();
     return () => { live = false; };
   }, [session]);
@@ -75,10 +77,10 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
           className="mt-2 text-[22px] font-extrabold leading-[1.25]"
           style={{ color: C.ink, letterSpacing: "-.3px" }}
         >
-          Provperioden är slut
+          {expired.closed ? "Företaget är stängt" : "Provperioden är slut"}
         </h1>
         <p className="mt-3 text-[16px] leading-[1.5]" style={{ color: C.text2 }}>
-          {UTGANGEN}
+          {expired.closed ? STANGT : UTGANGEN}
         </p>
       </div>
       {/* The way out for good: an account in a company whose time has run out

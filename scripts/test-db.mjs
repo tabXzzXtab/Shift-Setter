@@ -1288,7 +1288,7 @@ const CONTROLS = [
    "KONTO.history_worker_soft_deleted"],
 
   ["alla konton -- only an admin removes an account",
-   perturbIn("public.may_delete_account(uuid,uuid)",
+   perturbIn("public.may_delete_account(uuid,uuid,boolean)",
              "if not app.is_admin() then", "if false then"),
    "KONTO.arbetare_cannot_remove"],
 
@@ -1583,12 +1583,12 @@ const CONTROLS = [
 
   ["radera -- only an admin deletes somebody else",
    // KONTO's own caller is still refused, so this control reaches the leader.
-   perturbIn("public.may_delete_account(uuid,uuid)",
+   perturbIn("public.may_delete_account(uuid,uuid,boolean)",
              "if not app.is_admin() then", "if app.current_role() = 'arbetare' then"),
    "SHUT.a_leader_cannot"],
 
   ["radera -- an admin deletes only in their own company",
-   perturbIn("public.may_delete_account(uuid,uuid)",
+   perturbIn("public.may_delete_account(uuid,uuid,boolean)",
              "perform app.guard_tenant('account', p_account);", "null;"),
    "SHUT.another_companys_admin_cannot"],
 
@@ -1713,7 +1713,7 @@ const CONTROLS = [
    "SHUT.pay_details_go_when_paid"],
 
   ["radera -- the other admins are told",
-   perturbIn("public.delete_my_account()", "perform app.tell_admins_deleted(v_me);", "null;"),
+   perturbIn("public.delete_my_account(boolean)", "perform app.tell_admins_deleted(v_me);", "null;"),
    "SHUT.admins_are_told"],
 
   ["radera -- and nobody else",
@@ -1730,26 +1730,99 @@ const CONTROLS = [
    // Held up twice: the guard on account refuses as well. Opened for this one
    // company only, or invariant 11's own assertions would fail first.
    together(
-     perturbIn("public.may_delete_account(uuid,uuid)", "elsif app.is_last_admin() then", "elsif false then"),
-     perturbIn("app.tg_last_admin_guard()", "if v_remaining = 0 then",
-               "if v_remaining = 0 and old.tenant_id <> '5050aaaa-0000-0000-0000-000000000000' then")),
+     perturbIn("public.may_delete_account(uuid,uuid,boolean)", "elsif app.is_last_admin() then", "elsif false then"),
+     perturbIn("app.tg_last_admin_guard()", "if v_remaining = 0\n",
+               "if v_remaining = 0 and old.tenant_id <> '5050aaaa-0000-0000-0000-000000000000'\n")),
    "SOLO.the_last_admin_appoints_first"],
+
+  ["last one out -- one active colleague is enough to hand over to",
+   // Everything that asks "is anybody left" asks one function.
+   "create or replace function app.others_in_company(p_account uuid) returns boolean language sql stable security definer " +
+   "set search_path to '' as $x$ select p_account <> '5050aaaa-0000-0000-0000-00000000000b' $x$",
+   "SOLO.not_while_somebody_active_is_left"],
+
+  ["last one out -- a paused colleague is nobody",
+   "create or replace function app.others_in_company(p_account uuid) returns boolean language sql stable security definer " +
+   "set search_path to '' as $x$ select exists (select 1 from public.account me join public.account o " +
+   "on o.tenant_id = me.tenant_id and o.id <> me.id where me.id = p_account and o.deleted_at is null) $x$",
+   "SOLO.a_paused_colleague_is_nobody"],
+
+  ["last one out -- a shut company still guards its admin",
+   perturbIn("app.tg_last_admin_guard()", "app.being_erased(old.id)", "true"),
+   "SOLO.a_shut_company_still_guards_its_admin"],
+
+  ["last one out -- the guard wants the company shut",
+   perturbIn("app.tg_last_admin_guard()", "tn.closed_at is not null", "true"),
+   "SOLO.the_guard_wants_the_company_shut"],
+
+  ["last one out -- the guard counts colleagues itself",
+   perturbIn("app.tg_last_admin_guard()", "and not app.others_in_company(old.id)", ""),
+   "SOLO.the_guard_counts_colleagues"],
+
+  ["last one out -- closing is something the person said",
+   perturbIn("public.may_delete_account(uuid,uuid,boolean)", "if p_close is not true then", "if false then"),
+   "SOLO.nobody_shuts_a_company_unasked"],
+
+  ["last one out -- the company is shut",
+   perturbIn("public.delete_my_account(boolean)", "return app.shut_account(v_me);",
+             "if v_me <> '5050aaaa-0000-0000-0000-00000000000b' then return app.shut_account(v_me); end if; perform app.shut_account(v_me); update public.tenant set closed_at = null where id = v_tenant; return 'x';"),
+   "SOLO.the_last_one_out_shuts_the_company"],
+
+  ["last one out -- nothing is erased with it",
+   perturbIn("public.delete_my_account(boolean)", "return app.shut_account(v_me);",
+             "if v_me <> '5050aaaa-0000-0000-0000-00000000000b' then return app.shut_account(v_me); end if; perform app.shut_account(v_me); delete from public.project where tenant_id = v_tenant; return 'x';"),
+   "SOLO.shut_is_not_erased"],
+
+  ["last one out -- nobody becomes active in a shut company",
+   "alter table public.account disable trigger nobody_joins_a_shut_company",
+   "SOLO.nobody_joins_a_shut_company"],
+
+  ["last one out -- a passed date is not reopened",
+   perturbIn("public.reopen_tenant(uuid,text,text,text)", "tn.expires_at <= now()", "false"),
+   "SOLO.a_passed_date_is_not_reopened"],
+
+  ["last one out -- it is opened with an admin in it",
+   perturbIn("public.reopen_tenant(uuid,text,text,text)", "(v_id, 'admin', true,", "(v_id, 'arbetare', true,"),
+   "SOLO.reopening_puts_an_admin_in"],
+
+  ["last one out -- shut closes everything",
+   perturbIn("app.current_tenant_id()", "and tn.closed_at is null", ""),
+   "SOLO.a_shut_company_reads_nothing"],
+
+  ["last one out -- the screen can say so",
+   "create or replace function public.tenant_status() returns table (tenant_id uuid, name text, account_type public.tenant_account_type, " +
+   "expires_at timestamptz, expired boolean, closed boolean) language sql stable security definer set search_path to '' as $x$ " +
+   "select tn.id, tn.name, tn.account_type, tn.expires_at, (tn.expires_at is not null and tn.expires_at <= now()), false " +
+   "from public.account a join public.tenant tn on tn.id = a.tenant_id where a.id = (select auth.uid()) $x$",
+   "SOLO.a_shut_company_says_so"],
+
+  ["last one out -- only the operator reopens",
+   perturbIn("public.reopen_tenant(uuid,text,text,text)", "if not app.is_super_admin() then", "if false then"),
+   "SOLO.only_the_operator_reopens"],
+
+  ["last one out -- the operator company is never shut",
+   perturbIn("public.may_delete_account(uuid,uuid,boolean)", "tn.account_type = 'owner'", "false"),
+   "SOLO.the_operator_company_is_never_shut"],
+
+  ["last one out -- an open company is not reopened",
+   perturbIn("public.reopen_tenant(uuid,text,text,text)", "and closed_at is not null", ""),
+   "SOLO.an_open_company_is_not_reopened"],
 
   ["last admin -- hands over inside their own company",
    together(
-     perturbIn("public.may_delete_account(uuid,uuid)", "and a.tenant_id = v_target.tenant_id ", ""),
+     perturbIn("public.may_delete_account(uuid,uuid,boolean)", "and a.tenant_id = v_target.tenant_id ", ""),
      perturbIn("public.hand_over_and_delete_me(uuid)", "perform app.shut_account(v_me);", "null;")),
    "SOLO.cannot_hand_over_to_another_company"],
 
   ["last admin -- hands over to somebody who can sign in",
    together(
-     perturbIn("public.may_delete_account(uuid,uuid)", "and a.tenant_id = v_target.tenant_id and a.active ", "and a.tenant_id = v_target.tenant_id "),
+     perturbIn("public.may_delete_account(uuid,uuid,boolean)", "and a.tenant_id = v_target.tenant_id and a.active ", "and a.tenant_id = v_target.tenant_id "),
      perturbIn("public.hand_over_and_delete_me(uuid)", "perform app.shut_account(v_me);", "null;")),
    "SOLO.cannot_hand_over_to_a_paused_account"],
 
   ["last admin -- only they hand it over",
    together(
-     perturbIn("public.may_delete_account(uuid,uuid)", "elsif p_new_admin is not null then", "elsif false then"),
+     perturbIn("public.may_delete_account(uuid,uuid,boolean)", "elsif p_new_admin is not null then", "elsif false then"),
      perturbIn("public.hand_over_and_delete_me(uuid)", "perform app.shut_account(v_me);", "null;")),
    "SOLO.an_arbetare_cannot_take_over"],
 
