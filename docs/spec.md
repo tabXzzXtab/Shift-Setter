@@ -493,6 +493,8 @@ The app does not record what has been paid, so nothing works it out: the admin p
 
 **The name.** `worker_name` is who a record NAMES and includes the deleted, marked; `worker_roster` is who can be PICKED and does not. An account that never had a worker row gets one, already deleted, because its name was on the login alone.
 
+**Changing a login** (2026-12-28). `update_account(p_account, p_name, p_email)` is the only door. The caller must be an admin of the company the account is in; an id in another company gets the same answer as an id that does not exist. An operator's login is changed by an operator only. The address moves in every place it is kept, a reset link sent to the old one stops working, and the person is told in the feed and by push which address to use (`login_changed`, which also records which admin did it). A trigger on `auth.users` refuses a changed address or name from anything but the database's own functions, so the service-role key cannot do it, and neither can Supabase's dashboard. It exists because the `update-account` function never asked whose company the account was in.
+
 `account.id` is not a foreign key to `auth.users`, so a record can outlive its login. Two triggers keep what the key was for: an account is born with a login, and deleting a login takes a live account with it. Deletions in one company run one at a time, so two admins leaving at the same moment cannot each count the other as the one who stays.
 
 Asking the constraint rather than enumerating the columns that reference `account(id)` is deliberate: an enumeration would be correct today and wrong the first time another is added.
@@ -892,6 +894,7 @@ These are the ones worth a buzz: a shift you could take and somebody else will i
 | `day_flagged` | Dag flaggad | Dagen [datum] på [projektnamn] kräver din uppmärksamhet | no |
 | `day_approved` | Dag godkänd | Din dag [datum] på [projektnamn] är godkänd | yes |
 | `day_awaiting_review` | Dag att granska | Dagen [datum] på [projektnamn] är bekräftad och väntar på dig | yes |
+| `login_changed` | Ny e-post för inloggning | Administratören har ändrat din e-post. Logga in med [e-post] nästa gång | yes |
 
 **`day_approved`** goes to the WORKERS on a day — everyone with an unreleased, non-arbetsledare row — when it reaches `admin_confirmed`, by **every** route: stage 2, the bristsurvey, a flagged day, a Snabb Pass filed direkt (owner, 2026-10-06). It carries no hours (invariant 10). The leader keeps `day_admin_confirmed`. **`day_awaiting_review`** goes to the company's active admins each time a day becomes `leader_confirmed`, including after a rejection — never to an operator. Both open where the day is: Mina pass, and Granska for that day.
 

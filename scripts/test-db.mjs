@@ -1023,7 +1023,7 @@ const CONTROLS = [
    // fallback becomes an alternative -- which is the whole difference between
    // covering a gap and choosing to run a day without a supervisor.
    perturbIn("public.make_worker_ansvarig(uuid,uuid)",
-             "where a.role = 'arbetsledare'", "where false"),
+             "and a.role = 'arbetsledare'", "and false"),
    "S5C.ansvarig_needs_no_leader_free"],
 
   // ---- the late mark the confirmation writes -------------------------------
@@ -1277,7 +1277,8 @@ const CONTROLS = [
    // hours an Arbetsdagbok already reports. Invariant 3. The function asks the
    // constraint precisely so that it cannot be wrong about this, and this is
    // the control that proves it is the constraint being asked.
-   "alter table public.tilldelning drop constraint tilldelning_worker_id_fkey",
+   // Both keys to worker: the one that carries the tenancy holds it up as well.
+   "alter table public.tilldelning drop constraint tilldelning_worker_id_fkey, drop constraint tilldelning_worker_tenant",
    "KONTO.history_is_shut_down"],
 
   ["alla konton -- a shut-down account's worker is soft-deleted",
@@ -1890,6 +1891,80 @@ const CONTROLS = [
   ["last admin -- a name only the login held is written down",
    perturbIn("app.shut_account(uuid)", "coalesce(nullif(btrim(u.raw_user_meta_data ->> 'name'), ''), 'Namn saknas')", "'Namn saknas'"),
    "SOLO.the_name_outlives_the_login"],
+
+  ["login -- only the own company's admin",
+   perturbIn("public.update_account(uuid,text,text)", "and app.in_tenant(a.tenant_id)", ""),
+   "LOGIN.another_companys_admin_cannot"],
+
+  ["login -- only an admin",
+   perturbIn("public.update_account(uuid,text,text)", "if not app.is_admin() then", "if false then"),
+   "LOGIN.a_leader_cannot"],
+
+  ["login -- the address is checked",
+   perturbIn("public.update_account(uuid,text,text)", "if v_email !~ ", "if false and v_email !~ "),
+   "LOGIN.an_address_is_an_address"],
+
+  ["login -- the name is needed",
+   perturbIn("public.update_account(uuid,text,text)", "if v_name = '' then", "if false then"),
+   "LOGIN.a_name_is_needed"],
+
+  ["login -- an address in use is refused",
+   perturbIn("public.update_account(uuid,text,text)", "raise exception 'User already registered' using errcode = 'unique_violation';", "null;"),
+   "LOGIN.one_address_one_login"],
+
+  ["login -- the identity moves with it",
+   perturbIn("public.update_account(uuid,text,text)", "identity_data = coalesce(identity_data, '{}'::jsonb) || jsonb_build_object('email', v_email),", ""),
+   "LOGIN.every_copy_moves"],
+
+  ["login -- an old reset link dies",
+   perturbIn("public.update_account(uuid,text,text)", "recovery_token = '', ", ""),
+   "LOGIN.an_old_reset_link_dies"],
+
+  ["login -- the person is told",
+   perturbIn("public.update_account(uuid,text,text)", "v_email is distinct from v_old and p_account is distinct from (select auth.uid())", "false"),
+   "LOGIN.the_person_is_told"],
+
+  ["login -- an operator's login is an operator's",
+   perturbIn("public.update_account(uuid,text,text)", "if v_target.super_admin and not app.is_super_admin() then", "if false then"),
+   "LOGIN.an_operators_login_is_an_operators"],
+
+  ["login -- a foreign id gets nobody's answer",
+   perturbIn("public.update_account(uuid,text,text)", "raise exception 'no such account' using errcode = 'check_violation';",
+             "raise exception '%', case when exists (select 1 from public.account a where a.id = p_account) then 'not yours' else 'no such account' end;"),
+   "LOGIN.a_foreign_id_is_nobodys"],
+
+  ["login -- a visitor cannot call it",
+   "grant execute on function public.update_account(uuid, text, text) to anon;",
+   "LOGIN.not_for_a_visitor"],
+
+  ["login -- the table is locked to the service-role key",
+   // CASCADE takes the trigger; auth.users is not ours, so DROP TRIGGER is refused.
+   "drop function app.tg_login_belongs_to_its_company() cascade;",
+   "LOGIN.the_table_is_locked"],
+
+  ["login -- the lock refuses every other role",
+   perturbIn("app.tg_login_belongs_to_its_company()", "if current_user <> 'postgres' then", "if false then"),
+   "LOGIN.everybody_else_is_refused"],
+
+  ["tenancy -- a leader's replacement is one of the company's",
+   perturbIn("public.leader_replacement_options(uuid)", "a.tenant_id = v_row.tenant_id", "true"),
+   "TENANT.other_companies_leaders_are_not_offered"],
+
+  ["tenancy -- only the company's own leaders count as free",
+   perturbIn("public.make_worker_ansvarig(uuid,uuid)", "a.tenant_id = v_row.tenant_id", "true"),
+   "TENANT.another_companys_free_leader_is_no_reason"],
+
+  ["tenancy -- a swap is within the company",
+   perturbIn("public.swap_partners(uuid)", "t.tenant_id   = v_row.tenant_id", "true"),
+   "TENANT.other_companies_leaders_are_not_swap_partners"],
+
+  ["tenancy -- a shift takes only its own company's people",
+   "alter table public.tilldelning drop constraint tilldelning_worker_tenant;",
+   "TENANT.a_shift_takes_only_its_own_people"],
+
+  ["tenancy -- a day names only its own company's people",
+   "alter table public.project_day drop constraint project_day_ansvarig_tenant;",
+   "TENANT.a_day_names_only_its_own_people"],
 ];
 
 const client = new pg.Client({

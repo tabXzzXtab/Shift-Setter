@@ -50,6 +50,7 @@
     "walkthrough:pausa": "node scripts/walkthrough-pausa.mjs",
     "walkthrough:timmar": "node scripts/walkthrough-timmar.mjs",
     "walkthrough:radera": "node --env-file=.env.local scripts/walkthrough-radera.mjs",
+    "walkthrough:login": "node scripts/walkthrough-login.mjs",
     "walkthrough:borttagning": "node scripts/walkthrough-borttagning.mjs",
     "walkthrough:foretag": "node scripts/walkthrough-foretag.mjs",
     "walkthrough:geofence": "node scripts/walkthrough-geofence.mjs",

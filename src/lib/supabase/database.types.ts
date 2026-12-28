@@ -2526,6 +2526,10 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      update_account: {
+        Args: { p_account: string; p_email: string; p_name: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "arbetsledare" | "arbetare"
@@ -2556,6 +2560,7 @@ export type Database = {
         | "day_awaiting_review"
         | "account_deletion_requested"
         | "account_deleted"
+        | "login_changed"
       offer_state: "offered" | "accepted" | "declined" | "withdrawn"
       release_reason:
         | "removed_by_leader"
@@ -2725,6 +2730,7 @@ export const Constants = {
         "day_awaiting_review",
         "account_deletion_requested",
         "account_deleted",
+        "login_changed",
       ],
       offer_state: ["offered", "accepted", "declined", "withdrawn"],
       release_reason: [

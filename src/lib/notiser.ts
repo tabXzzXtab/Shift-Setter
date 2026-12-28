@@ -14,7 +14,8 @@ import { svDate } from "@/lib/dates";
 export type NotisKind =
   | "shift_offered" | "shift_deleted" | "day_unconfirmed" | "day_flagged"
   | "leader_replaced" | "pass_closed" | "snabb_review" | "day_admin_confirmed"
-  | "day_approved" | "day_awaiting_review" | "account_deleted";
+  | "day_approved" | "day_awaiting_review" | "account_deleted"
+  | "login_changed";
 
 export type NotisRow = {
   id: string;
@@ -27,6 +28,8 @@ export type NotisRow = {
     project_id?: string; work_date?: string;
     /** account_deleted: who it was, and their name. */
     account_id?: string; name?: string;
+    /** login_changed: the address to sign in with from now on. */
+    email?: string;
   } | null;
 };
 
@@ -58,6 +61,11 @@ export function notisText(n: NotisRow): { title: string; body: string } {
       return {
         title: "Konto raderat",
         body: `${n.payload?.name?.trim() || "En användare"} har raderat sitt konto`,
+      };
+    case "login_changed":
+      return {
+        title: "Ny e-post för inloggning",
+        body: `Administratören har ändrat din e-post. Logga in med ${n.payload?.email ?? "den nya adressen"} nästa gång`,
       };
     // A kind written by a newer database than this app knows.
     default:
@@ -91,6 +99,8 @@ export function notisHref(n: NotisRow): string {
       return "/historik";
     case "account_deleted":
       return "/konton";
+    case "login_changed":
+      return "/konto";
     default:
       return "/";
   }

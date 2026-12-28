@@ -148,10 +148,10 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   /**
    * ONE Spara for both halves, because from here they are one screen.
    *
-   * The identity goes first and only when it changed: it travels through the
-   * update-account Edge Function, which writes auth.users with the
-   * service-role key, and a round trip to do nothing is a round trip that can
-   * still fail. If it does, the profile below is left untouched -- there is no
+   * The identity goes first and only when it changed: it travels through
+   * update_account(), which checks whose company the account is in and is the
+   * only thing that may change a login, and a round trip to do nothing is a
+   * round trip that can still fail. If it does, the profile below is left untouched -- there is no
    * half-applied save to unpick.
    */
   async function save() {
@@ -168,21 +168,11 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
         setBusy(false);
         return;
       }
-      const { data: { session } } = await sb.auth.getSession();
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-account`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session?.access_token ?? ""}`,
-          },
-          body: JSON.stringify({ account_id: target, name: name.trim(), email: email.trim() }),
-        },
-      );
-      const body = await res.json().catch(() => ({ error: "Oväntat svar från servern." }));
-      if (!res.ok) {
-        setError(fel(body.error, "Kontot kunde inte sparas. Kontakta administratören."));
+      const { error: idErr } = await sb.rpc("update_account", {
+        p_account: target, p_name: name.trim(), p_email: email.trim(),
+      });
+      if (idErr) {
+        setError(fel(idErr, "Kontot kunde inte sparas. Kontakta administratören."));
         setBusy(false);
         return;
       }

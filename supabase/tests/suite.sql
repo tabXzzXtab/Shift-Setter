@@ -2960,6 +2960,19 @@ select pg_temp.ok(
   'S5C.three_days_with_a_leader_on_them',
   'each day has its arbetsledare before anyone is taken off it');
 
+-- Another company's arbetsledare, free that day. They are nobody's replacement
+-- here, and nobody's reason to refuse a worker as ansvarig (invariant 12).
+select set_config('request.jwt.claims', '', true);  -- no acting user, as for the outsider above
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000000', '77777777-7777-7777-7777-7777777777cc', 'authenticated', 'authenticated',
+        'klientledare@suite.test', '', now(), now(), now(), '{}'::jsonb, '{}'::jsonb);
+insert into public.account (id, role, active, tenant_id)
+values ('77777777-7777-7777-7777-7777777777cc', 'arbetsledare', true, '77777777-7777-7777-7777-777777777777');
+insert into public.worker (id, account_id, name, email, tenant_id)
+values ('77777777-0000-0000-0000-00000000000c', '77777777-7777-7777-7777-7777777777cc',
+        'Klientledare', 'klientledare@suite.test', '77777777-7777-7777-7777-777777777777');
+
 -- ---- what the popup offers -------------------------------------------------
 set local role authenticated;
 select pg_temp.act_as((select v from fx where k = 'leaderA'));
@@ -2974,6 +2987,16 @@ select pg_temp.ok(
         and t.work_date = app.stockholm_today() - 4)) g),
   'S5C.options_list_free_leaders',
   'an arbetsledare not working that day is offered as a replacement');
+
+select pg_temp.ok(
+  (select not ((g->'leaders') @> '[{"worker_id": "77777777-0000-0000-0000-00000000000c"}]'::jsonb)
+   from public.leader_replacement_options(
+     (select t.id from public.tilldelning t
+      where t.source = 'ledare' and t.released_at is null
+        and t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+        and t.work_date = app.stockholm_today() - 4)) g),
+  'TENANT.other_companies_leaders_are_not_offered',
+  'the list of who may take the day names nobody from another company');
 
 select pg_temp.ok(
   (select not ((g->'leaders') @> jsonb_build_array(
@@ -3045,10 +3068,9 @@ $$, 'S5C.leader_cannot_flag_a_day');
 select pg_temp.act_as((select v from fx where k = 'admin'));
 
 -- Gör Arbetare Ansvarig is the fallback for having NOBODY to hand the day to,
--- so reaching it means arranging exactly that. The suite runs against the real
--- database, which carries every arbetsledare the company has -- and every one
--- left behind by a walkthrough -- so "nobody is free" has to be built rather
--- than assumed. One filler shift each, on this date, on a project nobody
+-- so reaching it means arranging exactly that: "nobody is free" is built rather
+-- than assumed. THIS company's only: it used to book every company's leaders,
+-- because the function counted them all. One filler shift each, on this date, on a project nobody
 -- leads: they are now working, so none of them can take this day.
 reset role;
 do $filler$
@@ -3068,6 +3090,7 @@ begin
     from public.account a
     join public.worker  w on w.account_id = a.id and w.deleted_at is null
     where a.role = 'arbetsledare' and a.active
+      and a.tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164'
       and not exists (
         select 1 from public.tilldelning t
         where t.worker_id = w.id and t.work_date = app.stockholm_today() - 5
@@ -3107,12 +3130,14 @@ select pg_temp.rejects($$
     (select id from wid where k = 'w3'))
 $$, 'S5C.ansvarig_must_be_on_the_shift');
 
-select public.make_worker_ansvarig(
-  (select t.id from public.tilldelning t
-   where t.source = 'ledare' and t.released_at is null
-     and t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
-     and t.work_date = app.stockholm_today() - 5),
-  (select id from wid where k = 'w2'));
+select pg_temp.accepts($$
+  select public.make_worker_ansvarig(
+    (select t.id from public.tilldelning t
+     where t.source = 'ledare' and t.released_at is null
+       and t.project_id = 'aaaaaaaa-0000-0000-0000-00000000000a'
+       and t.work_date = app.stockholm_today() - 5),
+    (select id from wid where k = 'w2'))
+$$, 'TENANT.another_companys_free_leader_is_no_reason');
 reset role;
 
 select pg_temp.ok(
@@ -3464,6 +3489,26 @@ select pg_temp.ok(
   'SWAP.each_project_has_its_own_leader',
   'each project starts with its own arbetsledare and its own hours');
 
+-- Another company's leader on a day of their own, the same date.
+savepoint their_leader;
+select set_config('request.jwt.claims', '', true);  -- no acting user, as for the outsider above
+insert into public.project (id, tenant_id, name, site_address, bestallare_address,
+                            bestallare_bolag, bestallare_orgnr, services, start_date)
+values ('77777777-0000-0000-0000-0000000000aa', '77777777-7777-7777-7777-777777777777',
+        'Klientens Bygge', 'Gata 7', 'Kund 7', 'Bolag AB', '556000-0077', 'Bygg', app.stockholm_today() - 30);
+insert into public.pass (id, project_id, work_date, start_time, end_time, planned_hours, headcount, created_by, tenant_id)
+values ('77777777-0000-0000-0000-0000000000a1', '77777777-0000-0000-0000-0000000000aa',
+        app.stockholm_today() - 7, '09:00', '15:00', 6.00, 1, '77777777-7777-7777-7777-77777777777a',
+        '77777777-7777-7777-7777-777777777777');
+set local role authenticated;
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777a');
+select public.admin_assign_leader('77777777-0000-0000-0000-0000000000a1', '77777777-0000-0000-0000-00000000000c');
+reset role;
+select pg_temp.ok(
+  exists (select 1 from public.tilldelning where worker_id = '77777777-0000-0000-0000-00000000000c'
+            and source = 'ledare' and released_at is null and work_date = app.stockholm_today() - 7),
+  'SWAP.fixture_has_another_company', 'without them on the day the assertion below proves nothing');
+
 -- ---- who can be swapped with ----------------------------------------------
 set local role authenticated;
 
@@ -3492,6 +3537,20 @@ select pg_temp.ok(
         and t.project_id = '11111111-aaaa-0000-0000-0000000000c1')) g),
   'SWAP.partner_is_the_other_project',
   'the partner offered is the other project''s leader, and never your own');
+
+select pg_temp.ok(
+  (select not ((g->'partners') @> '[{"worker_id": "77777777-0000-0000-0000-00000000000c"}]'::jsonb)
+   from public.swap_partners(
+     (select t.id from public.tilldelning t
+      where t.source = 'ledare' and t.released_at is null
+        and t.work_date  = app.stockholm_today() - 7
+        and t.project_id = '11111111-aaaa-0000-0000-0000000000c1')) g),
+  'TENANT.other_companies_leaders_are_not_swap_partners',
+  'a swap names nobody, and no site, from another company');
+reset role;
+rollback to savepoint their_leader;
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
 
 -- ---- the swap --------------------------------------------------------------
 select public.swap_leaders(
@@ -5556,6 +5615,22 @@ select pg_temp.rejects($rej$
           '08:00', '16:00', 7.5, 1, (select v from fx where k = 'admin'))
 $rej$, 'TENANT.you_cannot_write_into_another_tenant');
 
+-- And the other direction: their person onto OUR shift. The row is ours, so
+-- every policy says yes, and only the key knows whose the person is.
+savepoint their_person;
+insert into public.pass (id, project_id, work_date, start_time, end_time, planned_hours, headcount, created_by)
+values ('99999999-0000-0000-0000-0000000000a2', 'aaaaaaaa-0000-0000-0000-00000000000a', app.stockholm_today() + 200,
+        '08:00', '16:00', 7.5, 9, (select v from fx where k = 'admin'));
+select pg_temp.rejects($rej$
+  insert into public.tilldelning (pass_id, worker_id, source)
+  values ('99999999-0000-0000-0000-0000000000a2', '99999999-0000-0000-0000-0000000000bb', 'manuell')
+$rej$, 'TENANT.a_shift_takes_only_its_own_people');
+rollback to savepoint their_person;
+select pg_temp.ok(
+  exists (select 1 from pg_constraint where conrelid = 'public.project_day'::regclass and contype = 'f' and convalidated
+            and pg_get_constraintdef(oid) like 'FOREIGN KEY (ansvarig_worker_id, tenant_id) REFERENCES worker(id, tenant_id)%'),
+  'TENANT.a_day_names_only_its_own_people', 'the person responsible for a day is one of the company''s');
+
 -- ---- the VIEWS carry the tenant too ----------------------------------------
 --
 -- THE 34 POLICIES DO NOT REACH THESE. open_pass, my_offer and my_shift are
@@ -6771,6 +6846,101 @@ select pg_temp.rejects($$
   select public.delete_account((select v from fx where k = 'w1'))
 $$, 'SHUT.another_companys_admin_cannot');
 
+-- ============================================================================
+-- LOGIN -- whose login it is changes in one place, by its own company's admin
+-- ============================================================================
+reset role;
+savepoint login;
+delete from auth.identities where user_id = (select v from fx where k = 'w2');
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+select gen_random_uuid(), v, v::text, 'email', jsonb_build_object('sub', v::text, 'email', 'fore@suite.test'), now(), now(), now()
+from fx where k = 'w2';
+update auth.users set recovery_token = 'skickad' where id = (select v from fx where k = 'w2');
+create temporary table login_before as
+  select email::text, raw_user_meta_data ->> 'name' as name from auth.users where id = (select v from fx where k = 'w2');
+
+select pg_temp.ok(not has_function_privilege('anon', 'public.update_account(uuid, text, text)', 'execute'),
+  'LOGIN.not_for_a_visitor', 'a login is changed by somebody signed in');
+
+set local role authenticated;
+select pg_temp.act_as('77777777-7777-7777-7777-77777777777a');
+select pg_temp.rejects($$
+  select public.update_account((select v from fx where k = 'w2'), 'Kapad', 'angripare@suite.test')
+$$, 'LOGIN.another_companys_admin_cannot');
+create function pg_temp.says(stmt text) returns text language plpgsql as $f$
+begin execute stmt; return 'accepted'; exception when others then return sqlstate || ' ' || sqlerrm; end $f$;
+select pg_temp.ok(
+  pg_temp.says($$ select public.update_account((select v from fx where k = 'w2'), 'Kapad', 'angripare@suite.test') $$)
+  = pg_temp.says($$ select public.update_account('99999999-0000-4000-8000-000000000000', 'Kapad', 'angripare@suite.test') $$),
+  'LOGIN.a_foreign_id_is_nobodys', 'the refusal must not say which ids exist in another company');
+select pg_temp.act_as((select v from fx where k = 'leaderA'));
+-- By its own words, here and for the name below: a guard on worker refuses
+-- them further in, and would hide that this one had gone.
+select pg_temp.ok(
+  pg_temp.says($$ select public.update_account((select v from fx where k = 'w2'), 'Kapad', 'angripare@suite.test') $$)
+  = '42501 only an admin changes a login',
+  'LOGIN.a_leader_cannot', 'changing a login is an admin''s act');
+reset role;
+select pg_temp.ok(
+  (select (u.email::text, u.raw_user_meta_data ->> 'name') is not distinct from (b.email, b.name)
+     from auth.users u, login_before b where u.id = (select v from fx where k = 'w2')),
+  'LOGIN.a_refusal_changes_nothing', 'the login is as it was after three refusals');
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.rejects($$
+  select public.update_account((select v from fx where k = 'w2'), 'Namn', 'inte en adress')
+$$, 'LOGIN.an_address_is_an_address');
+select pg_temp.ok(
+  pg_temp.says($$ select public.update_account((select v from fx where k = 'w2'), ' ', 'ny@suite.test') $$)
+  = '23514 the login needs a name',
+  'LOGIN.a_name_is_needed', 'a login is somebody''s');
+select pg_temp.ok(
+  pg_temp.says(format($$ select public.update_account((select v from fx where k = 'w2'), 'Namn', %L) $$,
+    (select upper(email) from public.account_directory where id = (select v from fx where k = 'leaderA')))) like '23505 User already%',
+  'LOGIN.one_address_one_login', 'an address somebody else signs in with is refused, whatever its case');
+select pg_temp.accepts($$
+  select public.update_account((select v from fx where k = 'w2'), ' Nytt Namn ', ' Ny@Suite.test ')
+$$, 'LOGIN.the_own_admin_can');
+reset role;
+select pg_temp.ok(
+  (select u.email = 'ny@suite.test' and u.raw_user_meta_data ->> 'name' = 'Nytt Namn'
+      and i.identity_data ->> 'email' = 'ny@suite.test' and i.email = 'ny@suite.test'
+      and w.email = 'ny@suite.test' and w.name = 'Nytt Namn'
+   from auth.users u join auth.identities i on i.user_id = u.id join public.worker w on w.account_id = u.id
+   where u.id = (select v from fx where k = 'w2')),
+  'LOGIN.every_copy_moves', 'the address signed in with and the one shown must be the same one');
+select pg_temp.ok(
+  (select recovery_token = '' from auth.users where id = (select v from fx where k = 'w2')),
+  'LOGIN.an_old_reset_link_dies', 'a link sent to the old address must not open the account');
+select pg_temp.ok(
+  (select count(*) = 1 from public.notification
+    where account_id = (select v from fx where k = 'w2') and kind::text = 'login_changed'
+      and payload ->> 'email' = 'ny@suite.test'
+      and payload ->> 'by' = (select v from fx where k = 'admin')::text),
+  'LOGIN.the_person_is_told', 'whoever signs in with it hears which address to use');
+
+-- The auth server's own role cannot be taken on here, so the lock is proved in
+-- two parts: that it hangs on the table, and what it says to a role that is not
+-- the owner of these functions.
+select pg_temp.ok(
+  exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+          where t.tgrelid = 'auth.users'::regclass and t.tgenabled = 'O'
+            and p.proname = 'tg_login_belongs_to_its_company' and not p.prosecdef
+            and pg_get_triggerdef(t.oid) ~ 'BEFORE UPDATE ON auth.users'
+            and pg_get_triggerdef(t.oid) ~ 'old\.email.* IS DISTINCT FROM .*new\.email'),
+  'LOGIN.the_table_is_locked', 'the service-role key must not be able to move a login');
+create temporary table login_lock (email text);
+insert into login_lock values ('a');
+create trigger lock before update on login_lock for each row execute function app.tg_login_belongs_to_its_company();
+grant select, update on login_lock to authenticated;
+select pg_temp.accepts($$ update login_lock set email = 'b' $$, 'LOGIN.the_functions_pass');
+set local role authenticated;
+select pg_temp.rejects($$ update login_lock set email = 'c' $$, 'LOGIN.everybody_else_is_refused');
+reset role;
+rollback to savepoint login;
+set local role authenticated;
+
 -- ---- the picture first -----------------------------------------------------
 select pg_temp.act_as((select v from fx where k = 'w1'));
 reset role;
@@ -7134,6 +7304,24 @@ alter table public.account enable trigger account_super_admin_insert_guard;
 set local role authenticated;
 select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000e');
 select pg_temp.rejects($$ select public.delete_my_account(true) $$, 'SOLO.the_operator_company_is_never_shut');
+-- An operator's login opens every company: a plain admin beside them cannot take it.
+reset role;
+savepoint beside;
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000000', '5050aaaa-0000-0000-0000-00000000000f', 'authenticated', 'authenticated',
+        'solobeside@suite.test', '', now(), now(), now(), '{}'::jsonb, '{}'::jsonb);
+insert into public.account (id, role, active, tenant_id)
+values ('5050aaaa-0000-0000-0000-00000000000f', 'admin', true, '5050bbbb-0000-0000-0000-000000000000');
+set local role authenticated;
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000f');
+select pg_temp.rejects($$
+  select public.update_account('5050aaaa-0000-0000-0000-00000000000e', 'Kapad', 'angripare@suite.test')
+$$, 'LOGIN.an_operators_login_is_an_operators');
+reset role;
+rollback to savepoint beside;
+set local role authenticated;
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000e');
 select pg_temp.rejects($$
   select public.reopen_tenant('5050bbbb-0000-0000-0000-000000000000', 'Ny Admin', 'solony@suite.test', 'langtlosen')
 $$, 'SOLO.an_open_company_is_not_reopened');
