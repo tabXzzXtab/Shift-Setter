@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { SoftNastaPass } from "./nasta-pass-card";
 import { OfferStack, type Offer } from "./offer-stack";
-import { GroupedList, NewDot, SignOut, SoftSheet } from "./soft";
+import { BoneCard, GroupedList, NewDot, SignOut, Skeleton, SoftSheet } from "./soft";
 import { useKept } from "@/lib/use-kept";
 import { tapLight } from "@/lib/haptics";
 import { getSupabase } from "@/lib/supabase/client";
@@ -563,7 +563,7 @@ export function HomeArbetare() {
           )}
         </div>
 
-        {offers === null && <EmptyPanel>Laddar…</EmptyPanel>}
+        {offers === null && <Skeleton bare><BoneCard sub labels={false} fields={[1, 2]} field={56} /></Skeleton>}
         {offers !== null && !front && <EmptyPanel>Inga pass att svara på.</EmptyPanel>}
 
         {/* ONE OFFER, THE MOST UPCOMING ONE. The stack behind the card is what

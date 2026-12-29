@@ -13,6 +13,7 @@ import { registerToken } from "@/lib/push";
 import { HomeAdmin, readHomeProjects } from "./home-admin";
 import { HomeArbetsledare } from "./home-arbetsledare";
 import { HomeArbetare } from "./home-arbetare";
+import { ClockLoader } from "./clock-loader";
 import { EmptyState, SignOut, SoftScreen } from "./soft";
 
 /**
@@ -22,7 +23,7 @@ import { EmptyState, SignOut, SoftScreen } from "./soft";
  * /projekt/ny sees an empty form that the database refuses to accept.
  *
  * The role is read from the database on every load rather than from the token
- * (spec Section 6), which is why this renders "Laddar…" first: a role change
+ * (spec Section 6), which is why this renders the clock first: a role change
  * takes effect on the next load instead of persisting stale until the token
  * expires.
  */
@@ -63,7 +64,7 @@ export function Home() {
    * THE COMPANY BEFORE THE APP, for its admin. While the company has no
    * address, kontaktperson or telefon, the admin is sent to Ställ in ditt
    * företag first (src/lib/company-setup.ts, which asks the database and
-   * fails open). "Laddar…" until the answer is in, so the start page is never
+   * fails open). The clock until the answer is in, so the start page is never
    * glimpsed on the way past.
    */
   const router = useRouter();
@@ -108,7 +109,8 @@ export function Home() {
     return () => { live = false; };
   }, [account, router, guiding, setHomeFor]);
 
-  if (loading) return <SoftScreen title="Laddar…"><span /></SoftScreen>;
+  // One element for both waits, so the clock goes on turning from one to the other.
+  if (loading || (account?.role === "admin" && homeFor !== account.id)) return <ClockLoader wait={!loading} />;
 
   // No account row, or a paused one: app.current_role() is NULL and every
   // guard in the database denies. There is nothing to draw but the way out.
@@ -127,9 +129,7 @@ export function Home() {
     );
   }
 
-  if (account.role === "admin") {
-    return homeFor === account.id ? <HomeAdmin /> : <SoftScreen title="Laddar…"><span /></SoftScreen>;
-  }
+  if (account.role === "admin") return <HomeAdmin />;
   if (account.role === "arbetsledare") return <HomeArbetsledare />;
   return <HomeArbetare />;
 }

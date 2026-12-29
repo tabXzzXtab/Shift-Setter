@@ -4,8 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, CountedTextarea, PrimaryButton, SHADOW, SoftField, SoftNotice, SoftScreen,
-  Stepper,
+  Bone, BoneCard, C, Card, CountedTextarea, PrimaryButton, SHADOW, SoftField, SoftNotice, SoftScreen,
+  Skeleton, Stepper,
 } from "@/components/soft";
 import { TimeField } from "@/components/time-wheel";
 import { JobbadeInteDialog, StampLine } from "@/components/jobbade-inte";
@@ -396,8 +396,13 @@ function Bekrafta({ askedProject, askedDate }: { askedProject: string | null; as
 
   if (day === undefined) {
     return (
-      <SoftScreen title="Bekräfta dagen" back="/">
-        <div className="px-4 pt-2 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</div>
+      <SoftScreen title="Bekräfta dagen" back="/" subtitle={<Bone w="85%" line={22} />}>
+        <Skeleton>
+          <Bone w="38%" h={11} line={18} className="mx-1 -mb-[8px]" />
+          <Bone w="66%" h={22} line={39} strong className="mx-1" />
+          <BoneCard sub fields={[2, 1]} />
+          <BoneCard sub fields={[2, 1]} />
+        </Skeleton>
       </SoftScreen>
     );
   }

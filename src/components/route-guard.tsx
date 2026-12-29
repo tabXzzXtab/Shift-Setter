@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAccount, type Role } from "@/lib/account";
 import { isNative } from "@/lib/native";
+import { ClockLoader } from "./clock-loader";
 
 /**
  * Sends anybody on a screen that is not theirs back to their own startsida.
@@ -93,11 +94,11 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
     if (refused || hidden) router.replace("/");
   }, [refused, hidden, router]);
 
-  if (hidden) return null;
+  if (hidden) return <ClockLoader />;
 
-  // Draw nothing on a guarded screen until the role is known, so an arbetare
+  // Only the clock on a guarded screen until the role is known, so an arbetare
   // never sees an admin form flash up before being sent home.
-  if (roles !== null && (loading || refused)) return null;
+  if (roles !== null && (loading || refused)) return <ClockLoader wait={!loading} />;
   return <>{children}</>;
 }
 

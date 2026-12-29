@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
-import { C, SoftNotice, SoftScreen } from "@/components/soft";
+import { BoneCard, C, Skeleton, SoftNotice, SoftScreen } from "@/components/soft";
 import { OfferStack, type Offer } from "@/components/offer-stack";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
 import { tourSignal } from "@/lib/tour/signal";
+
+const LINE = "Se till att du är ledig den dagen innan du accepterar.";
 
 /**
  * Acceptera Pass -- Tier 3, on its own page.
@@ -78,8 +80,8 @@ function Acceptera() {
 
   if (offers === null) {
     return (
-      <SoftScreen title="Välj ditt pass" back="/">
-        <p className="px-5 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+      <SoftScreen title="Välj ditt pass" back="/" subtitle={LINE}>
+        <Skeleton kicker><BoneCard sub labels={false} fields={[1, 2]} field={56} /></Skeleton>
       </SoftScreen>
     );
   }
@@ -88,7 +90,7 @@ function Acceptera() {
     <SoftScreen
       title="Välj ditt pass"
       back="/"
-      subtitle="Se till att du är ledig den dagen innan du accepterar."
+      subtitle={LINE}
     >
       {(error || note) && (
         <div className="px-4 pb-[10px] pt-[2px]">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  C, Avatar, Card, PrimaryButton, SHADOW, SecondaryButton, SectionLabel, SoftField, SoftInput, SoftNotice, SoftScreen, SoftSelect, SoftToast, Switch,
+  Bone, BoneCard, C, Avatar, Card, PrimaryButton, SHADOW, SecondaryButton, SectionLabel, Skeleton, SoftField, SoftInput, SoftNotice, SoftScreen, SoftSelect, SoftToast, Switch,
 } from "@/components/soft";
 import { CardTitle } from "@/components/card-title";
 import { getSupabase } from "@/lib/supabase/client";
@@ -272,7 +272,16 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   if (!row || !form) {
     return (
       <SoftScreen title="Konto" back={back}>
-        <p className="px-5 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+        <Skeleton>
+          <BoneCard name={false} labels={false} fields={[1]} field={48} round={24}>
+            <span className="flex items-center gap-[14px]">
+              <span className="block h-[72px] w-[72px] rounded-full" style={{ background: C.panel }} />
+              <span className="block min-w-0 flex-1"><Bone w="62%" h={18} line={33} strong /><Bone w="80%" h={11} line={22} /></span>
+            </span>
+          </BoneCard>
+          <BoneCard fields={[1, 2]} />
+          <BoneCard fields={[2, 1]} />
+        </Skeleton>
       </SoftScreen>
     );
   }

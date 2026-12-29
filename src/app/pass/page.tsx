@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, EmptyState, PrimaryButton, SecondaryButton, SHADOW, SoftDialog, SoftField,
+  C, EmptyState, PrimaryButton, SecondaryButton, SHADOW, Skeleton, SoftDialog, SoftField,
   SoftInput, SoftNotice, SoftScreen, Tag,
 } from "@/components/soft";
 import { getSupabase } from "@/lib/supabase/client";
@@ -273,7 +273,7 @@ function AllaPass({ askedProject }: { askedProject: string | null }) {
       </div>
 
       {rows === null && (
-        <p className="px-5 pt-[14px] text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+        <div className="px-4 pt-[22px]"><Skeleton bare kicker rows={5} height={68} /></div>
       )}
       {rows !== null && rows.length === 0 && (
         <div className="px-4 pt-[22px]">
@@ -374,7 +374,7 @@ export default function Page() {
       <Suspense
         fallback={
           <SoftScreen title="Alla Pass" back="/">
-            <p className="px-5 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+            <Skeleton above={[56]} rows={5} height={68} />
           </SoftScreen>
         }
       >

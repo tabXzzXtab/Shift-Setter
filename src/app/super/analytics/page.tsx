@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, EmptyState, SectionLabel, Segmented, SoftField, SoftNotice, SoftScreen, SoftSelect, Tag,
+  C, Card, EmptyState, SectionLabel, Segmented, Skeleton, SoftField, SoftNotice, SoftScreen, SoftSelect, Tag,
 } from "@/components/soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, type Role } from "@/lib/account";
@@ -133,7 +133,7 @@ function AnalysScreen() {
   }, [chosen?.screen, chosen?.role, period, tenant]);
 
   if (loading || isSuper === null) {
-    return <SoftScreen title="Se användningen" back="/super"><div className="px-4 pt-[14px]" /></SoftScreen>;
+    return <SoftScreen title="Se användningen" back="/super"><Skeleton above={[44, 52]} rows={3} height={110} /></SoftScreen>;
   }
   if (!isSuper) {
     return (
@@ -171,7 +171,7 @@ function AnalysScreen() {
       {/* ---- time on screen ------------------------------------------------ */}
       <div className="px-4 pt-[26px]">
         <SectionLabel>Tid per skärm</SectionLabel>
-        {times === null && <p className="px-1 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>}
+        {times === null && <Skeleton bare rows={3} height={110} />}
         {times !== null && byScreen.size === 0 && (
           <EmptyState headline="Inget än">Inga besök under perioden.</EmptyState>
         )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  C, Card, ChoiceList, DangerButton, EmptyState, SecondaryButton, SHADOW, SoftDialog,
+  BoneCard, C, Card, ChoiceList, DangerButton, EmptyState, SecondaryButton, SHADOW, Skeleton, SoftDialog,
   SoftNotice, Tag,
 } from "@/components/soft";
 import { BytArbetsledare, replacementOptions, type Options } from "./byt-arbetsledare";
@@ -590,7 +590,7 @@ export function DagPanel({ date, heading = true, project }: {
             Välj vem som är ansvarig för passet {hhmm(assigningLedare.start_time)}–{hhmm(assigningLedare.end_time)}.
           </p>
           {ledareCandidates === null ? (
-            <p className="text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+            <div className="mb-3"><Skeleton bare rows={3} height={60} /></div>
           ) : ledareCandidates.length === 0 ? (
             <p className="text-[15px] font-medium" style={{ color: C.text2 }}>
               Inga arbetsledare finns registrerade i systemet.
@@ -623,7 +623,7 @@ export function DagPanel({ date, heading = true, project }: {
             Välj vem som tar över ansvaret för passet {hhmm(transferringPass.start_time)}–{hhmm(transferringPass.end_time)}.
           </p>
           {transferCandidates === null ? (
-            <p className="text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+            <div className="mb-3"><Skeleton bare rows={3} height={60} /></div>
           ) : transferCandidates.length === 0 ? (
             <p className="text-[15px] font-medium" style={{ color: C.text2 }}>
               Inga andra arbetar den här dagen.
@@ -718,7 +718,7 @@ export function DagPanel({ date, heading = true, project }: {
       )}
 
       {passes === null && (
-        <p className="px-1 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+        <Skeleton bare><BoneCard sub labels={false} fields={[1, 1, 1]} /></Skeleton>
       )}
       {/*
         AN EMPTY DAY AND A CANCELLED ONE ARE DIFFERENT FACTS. Nothing was ever

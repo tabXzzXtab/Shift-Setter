@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
+import { ClockLoader } from "@/components/clock-loader";
 import {
   C, Card, PrimaryButton, SecondaryButton, SHADOW, SoftField, SoftInput,
   SoftNotice, SoftScreen, SoftDone,
@@ -91,16 +92,7 @@ export default function AterstallLosenordPage() {
     );
   }
 
-  if (loading) {
-    return (
-      <div
-        className="flex min-h-dvh items-center justify-center"
-        style={{ background: C.ground, fontFamily: "var(--font-inter), system-ui, sans-serif" }}
-      >
-        <p className="text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
-      </div>
-    );
-  }
+  if (loading) return <ClockLoader />;
 
   if (!session) {
     return (

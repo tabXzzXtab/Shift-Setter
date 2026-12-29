@@ -3,11 +3,12 @@
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
+import { ClockLoader } from "@/components/clock-loader";
 import { useAccount } from "@/lib/account";
 import { AddressField } from "@/components/address-field";
 import {
-  C, Card, DangerButton, PrimaryButton, SecondaryButton, SoftField, SoftInput,
-  SoftDialog, SoftNotice, SoftScreen,
+  BoneCard, C, Card, DangerButton, PrimaryButton, SecondaryButton, SoftField, SoftInput,
+  Skeleton, SoftDialog, SoftNotice, SoftScreen,
 } from "@/components/soft";
 import { DateField } from "@/components/date-field";
 import { CardTitle } from "@/components/card-title";
@@ -85,7 +86,7 @@ const BESTALLAREN: FieldSpec[] = [
   { key: "bestallare_orgnr", label: "Beställarens org nummer" },
 ];
 
-/** The ground, the header and a line -- the three loading and dead ends. */
+/** The ground, the header and a line -- what stands while the form does not. */
 function Plain({ children }: { children: React.ReactNode }) {
   return (
     <SoftScreen title="Ändra projektet" back="/projekt">
@@ -212,17 +213,14 @@ function RedigeraProjekt({ id }: { id: string | null }) {
     router.push("/projekt");
   }
 
-  if (accountLoading || !isAdmin) {
-    return <Plain><p className="text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p></Plain>;
-  }
+  if (accountLoading || !isAdmin) return <ClockLoader wait={!accountLoading} />;
 
   if (!id || missing) {
     return <Plain><SoftNotice tone="stop">Projektet finns inte.</SoftNotice></Plain>;
   }
 
-  if (!project) {
-    return <Plain><p className="text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p></Plain>;
-  }
+  // The frame is there at once; the clock covers it only if the read is slow.
+  if (!project) return <><Plain>{null}</Plain><ClockLoader wait /></>;
 
   /** One field, wired to the row. Every one on this screen is the same object. */
   const field = ({ key, label, help }: FieldSpec) => {
@@ -409,7 +407,7 @@ export default function Page() {
       <Suspense
         fallback={
           <Plain>
-            <p className="text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+            <Skeleton bare><BoneCard fields={[1, 1, 2]} /><BoneCard sub fields={[1, 1, 1]} /></Skeleton>
           </Plain>
         }
       >

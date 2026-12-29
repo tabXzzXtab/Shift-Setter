@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { C, EmptyState, SectionLabel, SHADOW } from "./soft";
+import { Bone, BoneCard, C, EmptyState, SectionLabel, SHADOW, Skeleton } from "./soft";
 import { useKept } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, longDayHeading, passEndAt, stockholmToday } from "@/lib/dates";
@@ -179,7 +179,15 @@ export function SoftNastaPass({ large = false }: {
     <>
       <SectionLabel>Nästa pass</SectionLabel>
 
-      {next === undefined && still("Laddar…")}
+      {next === undefined && (
+        <Skeleton bare>
+          <BoneCard name={false} labels={false} fields={[1]} field={large ? 75 : 71} round={10}>
+            <span className="mb-4 block rounded-[9px]" style={{ height: large ? 158 : 96, background: C.panel }} />
+            <Bone w="58%" h={17} line={large ? 32 : 27} strong />
+            {large && <Bone w="74%" h={11} line={24} />}
+          </BoneCard>
+        </Skeleton>
+      )}
       {next === null && still("Inga kommande pass")}
 
       {next && (

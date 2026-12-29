@@ -83,6 +83,9 @@ export const C = {
   /** Neon orange: the critical icon, dot or edge (3.6:1). */
   stopMark: "#fc3e15",
   stopBg: "#f1f0ed",
+  /** The app icon's hands and hour dots, on its accent dial (clock-loader.tsx). */
+  dialHand: "#fbfaf7",
+  dialDot: "#f5d4c2",
 } as const;
 
 /**
@@ -972,13 +975,19 @@ export function NewDot({ className = "" }: { className?: string }) {
  * A list that is on its way, in the shape it will have: `above` are the
  * controls over it by height, then `rows` cards of `height`. What comes takes
  * the same places, so nothing jumps. Says "Laddar…" to a screen reader.
+ *
+ * What is not a list is drawn as `children` instead of rows, from Bone and
+ * BoneCard below.
  */
-export function Skeleton({ rows = 4, height = 76, above = [], bare = false }: {
+export function Skeleton({ rows = 4, height = 76, above = [], bare = false, kicker = false, children }: {
   rows?: number;
   height?: number;
   above?: number[];
   /** Inside something that already has the page's sides. */
   bare?: boolean;
+  /** The small heading over the list, which waits for the same answer. */
+  kicker?: boolean;
+  children?: ReactNode;
 }) {
   return (
     <div role="status" aria-busy="true" className={bare ? undefined : "px-4 pt-[6px]"}>
@@ -987,7 +996,8 @@ export function Skeleton({ rows = 4, height = 76, above = [], bare = false }: {
         {above.map((h, i) => (
           <span key={`a${i}`} className="block w-full rounded-full" style={{ height: h, background: C.panel }} />
         ))}
-        {Array.from({ length: rows }, (_, i) => (
+        {kicker && <Bone w="42%" h={11} className="mx-1 mb-px" />}
+        {children ?? Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex w-full flex-col justify-center gap-[9px] rounded-[14px] px-4" style={{ height, background: C.surface, boxShadow: SHADOW.flat }}>
             <span className="block h-[14px] w-3/5 rounded-full" style={{ background: C.hairline }} />
             <span className="block h-[11px] w-2/5 rounded-full" style={{ background: C.panel }} />
@@ -995,6 +1005,43 @@ export function Skeleton({ rows = 4, height = 76, above = [], bare = false }: {
         ))}
       </div>
     </div>
+  );
+}
+
+/** One grey bar, standing for a line of text; `line` is the height that text takes. */
+export function Bone({ w, h = 13, line = h, strong = false, className = "" }: {
+  w: number | string; h?: number; line?: number; strong?: boolean; className?: string;
+}) {
+  return (
+    <span aria-hidden className={`flex items-center ${className}`} style={{ height: line }}>
+      <span className="block rounded-full" style={{ width: w, height: h, background: strong ? C.hairline : C.panel }} />
+    </span>
+  );
+}
+
+/**
+ * A white card in a Skeleton: a name, a line under it, then fields (or
+ * buttons) at the height they have. `fields` is how many stand in each row.
+ */
+export function BoneCard({ name = true, sub = false, fields = [], labels = true, field = 52, round = 14, children }: {
+  name?: boolean; sub?: boolean; fields?: number[]; labels?: boolean; field?: number; round?: number; children?: ReactNode;
+}) {
+  return (
+    <span className="block w-full rounded-[16px] p-[18px]" style={{ background: C.surface, boxShadow: SHADOW.flat }}>
+      {name && <Bone w="52%" h={16} line={27} strong />}
+      {sub && <Bone w="70%" h={11} line={22} />}
+      {children}
+      {fields.map((n, i) => (
+        <span key={i} className="mt-[14px] flex gap-[10px]">
+          {Array.from({ length: n }, (_, j) => (
+            <span key={j} className="block min-w-0 flex-1">
+              {labels && <Bone w={n > 1 ? "50%" : "30%"} h={10} line={18} className="mb-[6px]" />}
+              <span className="block w-full" style={{ height: field, borderRadius: round, background: C.panel }} />
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
   );
 }
 

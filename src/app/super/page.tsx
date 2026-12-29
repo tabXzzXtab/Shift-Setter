@@ -5,7 +5,7 @@ import { svDate } from "@/lib/dates";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, EmptyState, PasswordInput, PrimaryButton, SecondaryButton, SectionLabel, SoftDialog, SoftField,
+  C, Card, EmptyState, PasswordInput, PrimaryButton, SecondaryButton, SectionLabel, Skeleton, SoftDialog, SoftField,
   SoftInput, SoftNotice, SoftScreen, SoftSelect, Tag,
 } from "@/components/soft";
 import { ACTING_ROLE_KEY, HOME_FOR, type ActingRole } from "@/components/agerar-banner";
@@ -113,7 +113,7 @@ function SuperScreen() {
   }
 
   if (loading || isSuper === null) {
-    return <SoftScreen title="Välj ett företag"><div className="px-4 pt-[14px]" /></SoftScreen>;
+    return <SoftScreen title="Välj ett företag"><Skeleton above={[56]} rows={3} height={150} /></SoftScreen>;
   }
 
   if (!isSuper) {

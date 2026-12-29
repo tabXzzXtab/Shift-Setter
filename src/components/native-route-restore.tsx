@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { ClockLoader } from "./clock-loader";
 
 /**
  * Puts the native shell back on the page it asked for.
@@ -14,7 +15,7 @@ import { useRouter } from "next/navigation";
  * payload, which has an extension and is served as itself.
  *
  * So the root page, rendered anywhere but "/", hands the address to the
- * client router and renders nothing meanwhile. On the website GitHub Pages
+ * client router and draws the clock meanwhile. On the website GitHub Pages
  * serves each route's own document, the root page only ever renders at "/",
  * and this is inert.
  *
@@ -57,5 +58,5 @@ export function NativeRouteRestore({ children }: { children: ReactNode }) {
     router.replace(looping ? "/" : target);
   }, [misplaced, router]);
 
-  return misplaced ? null : <>{children}</>;
+  return misplaced ? <ClockLoader /> : <>{children}</>;
 }

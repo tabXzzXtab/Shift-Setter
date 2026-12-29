@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
+import { ClockLoader } from "@/components/clock-loader";
 import {
-  BigNumber, C, Card, EmptyState, SecondaryButton, SectionLabel, SoftNotice, SoftScreen, Tag,
+  BigNumber, C, Card, EmptyState, SecondaryButton, SectionLabel, Skeleton, SoftNotice, SoftScreen, Tag,
 } from "@/components/soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
@@ -90,7 +91,7 @@ function Timmar() {
     setBusy(false);
   }
 
-  if (loading || !account) return <SoftScreen title="Timmar" back="/"><span /></SoftScreen>;
+  if (loading || !account) return <ClockLoader />;
 
   const first = `${month}-01`;
   return (
@@ -123,7 +124,7 @@ function Timmar() {
         </div>
       )}
       {!data && !error && (
-        <div className="px-5 pt-[22px] text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</div>
+        <div className="px-4 pt-[26px]"><Skeleton bare kicker rows={5} height={overview ? 68 : 76} /></div>
       )}
       {data && data.rows.length === 0 && (
         <div className="px-4 pt-[22px]"><EmptyState headline="Inga pass den här månaden">Bläddra till en annan månad ovanför.</EmptyState></div>

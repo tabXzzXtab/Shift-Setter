@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
-import { C, SoftNotice, SoftScreen } from "@/components/soft";
+import { Bone, BoneCard, Skeleton, SoftNotice, SoftScreen } from "@/components/soft";
 import {
   EventCard, HANDELSE_COLUMNS, NyHandelse, pickableFrom, useKonton, type Handelse,
 } from "@/components/handelse";
@@ -86,7 +86,9 @@ function Ett({ id, from }: { id: string; from: string }) {
     <SoftScreen title={event?.title ?? "Ärende"} back={from}>
       <div className="px-4 pt-[2px]">
         {error && <div className="pb-[10px]"><SoftNotice tone="stop">{error}</SoftNotice></div>}
-        {event === undefined && <p className="px-1 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>}
+        {event === undefined && (
+          <Skeleton bare><BoneCard sub><Bone w="34%" h={11} line={34} /></BoneCard></Skeleton>
+        )}
         {event === null && !error && <SoftNotice tone="quiet">Ärendet finns inte längre.</SoftNotice>}
         {event && (
           <EventCard

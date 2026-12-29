@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/supabase/auth";
+import { ClockLoader } from "./clock-loader";
 
 /**
  * Sends signed-out visitors to /login.
@@ -21,15 +22,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (!loading && !session) router.replace("/login");
   }, [loading, session, router]);
 
-  if (loading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <p className="text-sm text-[#5e5a53]">Laddar…</p>
-      </div>
-    );
-  }
-
-  if (!session) return null;
+  // The clock stays up while a signed-out visitor is on the way to /login, so
+  // there is no empty page in between. It waits when a session has just ended.
+  if (loading || !session) return <ClockLoader wait={!loading} />;
 
   return <>{children}</>;
 }

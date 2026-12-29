@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { SoftNastaPass } from "./nasta-pass-card";
 import {
-  C, Card, GroupedList, HomeTitle, SHADOW, SignOut, SoftNotice, SoftSheet,
+  Bone, C, Card, GroupedList, HomeTitle, SHADOW, SignOut, Skeleton, SoftNotice, SoftSheet,
 } from "./soft";
 import { pendingDays } from "@/lib/pending-days";
 import { fel } from "@/lib/fel";
@@ -87,10 +87,8 @@ export function HomeArbetsledare() {
   const owed = waiting === null || waiting > 0;
   // Drawn only while something is owed (or still loading), so there is no
   // zero case to word.
-  const count = waiting === null ? "…" : `${waiting} ${waiting === 1 ? "dag" : "dagar"}`;
-  const line = waiting === null
-    ? "Hämtar dina dagar."
-    : `Bekräfta ${waiting === 1 ? "den" : "dem"} innan admin kan godkänna.`;
+  const count = `${waiting} ${waiting === 1 ? "dag" : "dagar"}`;
+  const line = `Bekräfta ${waiting === 1 ? "den" : "dem"} innan admin kan godkänna.`;
 
   return (
     <div
@@ -174,13 +172,16 @@ export function HomeArbetsledare() {
           >
             Väntar på dig
           </div>
+          {waiting === null ? (
+            <div className="mb-[18px]">
+              <Skeleton bare>
+                <span className="block"><Bone w={132} h={28} line={40} strong /><Bone w="78%" line={22} /></span>
+              </Skeleton>
+            </div>
+          ) : (<>
           <div
             role="status"
-            aria-label={
-              waiting === null
-                ? "Hämtar dagar som väntar på bekräftelse"
-                : `${waiting} dagar väntar på bekräftelse`
-            }
+            aria-label={`${waiting} dagar väntar på bekräftelse`}
             className="mb-1 text-[34px] font-extrabold leading-[1.05]"
             style={{ letterSpacing: "-1.4px" }}
           >
@@ -189,6 +190,7 @@ export function HomeArbetsledare() {
           <div className="mb-[18px] text-[15px] font-medium" style={{ color: C.text2 }}>
             {line}
           </div>
+          </>)}
 
           {/* 66px, the one primary action on the screen. */}
           <Link

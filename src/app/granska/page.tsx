@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, CountedTextarea, EmptyState, PrimaryButton, SecondaryButton, SoftField,
+  Bone, BoneCard, C, Card, CountedTextarea, EmptyState, PrimaryButton, SecondaryButton, Skeleton, SoftField,
   SoftNotice, SoftScreen, SoftTextarea, Stepper,
 } from "@/components/soft";
 import { JobbadeInteDialog, StampLine } from "@/components/jobbade-inte";
@@ -263,8 +263,13 @@ function Granska({ askedProject, askedDate }: { askedProject: string | null; ask
 
   if (day === undefined) {
     return (
-      <SoftScreen title="Granska dagen" back="/">
-        <p className="px-5 text-[15px] font-medium" style={{ color: C.text2 }}>Laddar…</p>
+      <SoftScreen title="Granska dagen" back="/" subtitle={<Bone w="85%" line={22} />}>
+        <Skeleton>
+          <Bone w="38%" h={11} line={18} className="mx-1 -mb-[8px]" />
+          <Bone w="66%" h={22} line={39} strong className="mx-1" />
+          <BoneCard sub fields={[2, 1]} />
+          <BoneCard sub fields={[2, 1]} />
+        </Skeleton>
       </SoftScreen>
     );
   }
