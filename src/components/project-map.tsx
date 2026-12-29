@@ -5,6 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { geocode, type Point } from "@/lib/geo";
 import { C } from "./soft";
+import { Pulse } from "./skeleton";
 
 /**
  * A pin on the project's address, drawn with Leaflet over OpenStreetMap.
@@ -85,7 +86,7 @@ export function ProjectMap({ address }: { address: string }) {
   // both cases, and it is the address that gets someone to the site.
   if (point === undefined) {
     return (
-      <div className="h-40 w-full animate-pulse border-b border-[#e4e3df] bg-[#f1f0ed]" />
+      <Pulse className="h-40 w-full border-b border-[#e4e3df] bg-[#f1f0ed]" />
     );
   }
   if (point === null) return null;

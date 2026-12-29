@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, EmptyState, SectionLabel, Segmented, Skeleton, SoftField, SoftNotice, SoftScreen, SoftSelect, Tag,
+  C, Card, EmptyState, SectionLabel, Segmented, SoftField, SoftNotice, SoftScreen, SoftSelect, Tag,
 } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, BoneField, BoneLabel, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, type Role } from "@/lib/account";
 import { fel } from "@/lib/fel";
@@ -133,7 +134,16 @@ function AnalysScreen() {
   }, [chosen?.screen, chosen?.role, period, tenant]);
 
   if (loading || isSuper === null) {
-    return <SoftScreen title="Se användningen" back="/super"><Skeleton above={[44, 52]} rows={3} height={110} /></SoftScreen>;
+    return (
+      <SoftScreen title="Se användningen" back="/super">
+        <Skeleton className="px-4 pt-[14px]">
+          <Pulse><BoneBox radius={13} strong className="mb-[14px]" />
+          <BoneField /></Pulse>
+          <span className="block pt-[26px]"><BoneLabel w={120} /></span>
+          <BoneTimes />
+        </Skeleton>
+      </SoftScreen>
+    );
   }
   if (!isSuper) {
     return (
@@ -171,7 +181,7 @@ function AnalysScreen() {
       {/* ---- time on screen ------------------------------------------------ */}
       <div className="px-4 pt-[26px]">
         <SectionLabel>Tid per skärm</SectionLabel>
-        {times === null && <Skeleton bare rows={3} height={110} />}
+        {times === null && <Skeleton><BoneTimes /></Skeleton>}
         {times !== null && byScreen.size === 0 && (
           <EmptyState headline="Inget än">Inga besök under perioden.</EmptyState>
         )}
@@ -220,6 +230,18 @@ function AnalysScreen() {
     </SoftScreen>
   );
 }
+
+/** Tid per skärm while it is counted: the screen, and a line per role. */
+const BoneTimes = () => (
+  <div className="flex flex-col gap-[10px]">
+    {repeat(3, (
+      <BoneCard radius={14} pad="px-4 py-[14px]">
+        <Bone t={17} w={96} strong className="mb-2" />
+        <div className="flex flex-col gap-2">{repeat(2, <span className="flex justify-between"><Bone t={13} w={80} /><Bone w={176} /></span>)}</div>
+      </BoneCard>
+    ))}
+  </div>
+);
 
 /**
  * The taps on a phone-width frame: 20 columns across the viewport, rows in

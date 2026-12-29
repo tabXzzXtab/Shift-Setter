@@ -4,9 +4,10 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  Bone, BoneCard, C, Card, CountedTextarea, EmptyState, PrimaryButton, SecondaryButton, Skeleton, SoftField,
+  C, Card, CountedTextarea, EmptyState, PrimaryButton, SecondaryButton, SoftField,
   SoftNotice, SoftScreen, SoftTextarea, Stepper,
 } from "@/components/soft";
+import { BoneDay, boneSubtitle } from "@/components/skeleton";
 import { JobbadeInteDialog, StampLine } from "@/components/jobbade-inte";
 import { TimeField } from "@/components/time-wheel";
 import { getSupabase } from "@/lib/supabase/client";
@@ -263,13 +264,8 @@ function Granska({ askedProject, askedDate }: { askedProject: string | null; ask
 
   if (day === undefined) {
     return (
-      <SoftScreen title="Granska dagen" back="/" subtitle={<Bone w="85%" line={22} />}>
-        <Skeleton>
-          <Bone w="38%" h={11} line={18} className="mx-1 -mb-[8px]" />
-          <Bone w="66%" h={22} line={39} strong className="mx-1" />
-          <BoneCard sub fields={[2, 1]} />
-          <BoneCard sub fields={[2, 1]} />
-        </Skeleton>
+      <SoftScreen title="Granska dagen" back="/" subtitle={boneSubtitle}>
+        <BoneDay review />
       </SoftScreen>
     );
   }

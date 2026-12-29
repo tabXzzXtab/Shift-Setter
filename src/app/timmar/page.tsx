@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import { ClockLoader } from "@/components/clock-loader";
 import {
-  BigNumber, C, Card, EmptyState, SecondaryButton, SectionLabel, Skeleton, SoftNotice, SoftScreen, Tag,
+  BigNumber, C, Card, EmptyState, SecondaryButton, SectionLabel, SoftNotice, SoftScreen, Tag,
 } from "@/components/soft";
+import { Bone, BoneCard, BoneLabel, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { addDays, longDayHeading, stockholmToday } from "@/lib/dates";
@@ -113,6 +114,12 @@ function Timmar() {
                 label={summary(data.rows, admin)}
               />
             )}
+            {!data && !error && (
+              <Pulse>
+                <Bone t={34} line={34} w={96} strong className="mx-auto" />
+                <Bone t={13} w={208} className="mx-auto mt-[6px]" />
+              </Pulse>
+            )}
           </div>
         </Card>
       </div>
@@ -124,7 +131,33 @@ function Timmar() {
         </div>
       )}
       {!data && !error && (
-        <div className="px-4 pt-[26px]"><Skeleton bare kicker rows={5} height={overview ? 68 : 76} /></div>
+        <Skeleton className="px-4 pt-[26px]">
+          {overview ? (
+            <>
+              <BoneLabel w={88} />
+              <div className="flex flex-col gap-2">
+                {repeat(6, (
+                  <BoneCard shadow="none" pad="px-[18px] py-[12px]" className="flex items-center justify-between gap-3">
+                    <span className="block"><Bone t={17} w={156} strong /><Bone t={13} w={204} /></span>
+                    <Bone t={17} w={36} strong />
+                  </BoneCard>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-[22px]">
+              {repeat(4, (
+                <div>
+                  <BoneLabel />
+                  <BoneCard radius={14} pad="px-4 py-[14px]">
+                    <span className="flex justify-between"><Bone t={17} w={172} strong /><Bone t={17} w={56} strong /></span>
+                    <Bone t={14} w={164} className="mt-[3px]" />
+                  </BoneCard>
+                </div>
+              ))}
+            </div>
+          )}
+        </Skeleton>
       )}
       {data && data.rows.length === 0 && (
         <div className="px-4 pt-[22px]"><EmptyState headline="Inga pass den här månaden">Bläddra till en annan månad ovanför.</EmptyState></div>

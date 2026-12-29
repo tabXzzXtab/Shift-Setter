@@ -5,9 +5,10 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, EmptyState, PrimaryButton, SecondaryButton, SHADOW, Skeleton, SoftDialog, SoftField,
+  C, Card, EmptyState, PrimaryButton, SecondaryButton, SHADOW, SoftDialog, SoftField,
   SoftInput, SoftNotice, SoftScreen, Tag,
 } from "@/components/soft";
+import { Bone, BoneCard, BoneLabel, repeat, Skeleton } from "@/components/skeleton";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { fel } from "@/lib/fel";
@@ -273,7 +274,7 @@ function AllaPass({ askedProject }: { askedProject: string | null }) {
       </div>
 
       {rows === null && (
-        <div className="px-4 pt-[22px]"><Skeleton bare kicker rows={5} height={68} /></div>
+        <BoneShifts one={!!askedProject} />
       )}
       {rows !== null && rows.length === 0 && (
         <div className="px-4 pt-[22px]">
@@ -356,6 +357,23 @@ function AllaPass({ askedProject }: { askedProject: string | null }) {
   );
 }
 
+/** The days and their shifts on the way; `one` project has only the times on a row. */
+function BoneShifts({ one = false }: { one?: boolean }) {
+  return (
+    <Skeleton className="px-4">
+      {repeat(5, (
+        <div className="pt-[22px]">
+          <BoneLabel right={42} />
+          <BoneCard radius={14} pad="px-4 py-3" className="flex items-center justify-between">
+            <span className="block"><Bone t={16} w={one ? 104 : 164} strong />{!one && <Bone t={14} w={92} />}</span>
+            <Bone t={13} w={44} />
+          </BoneCard>
+        </div>
+      ))}
+    </Skeleton>
+  );
+}
+
 /**
  * The project arrives as ?projekt=. useSearchParams needs a Suspense boundary
  * in a statically exported app -- the query string is not known when the page
@@ -374,7 +392,8 @@ export default function Page() {
       <Suspense
         fallback={
           <SoftScreen title="Alla Pass" back="/">
-            <Skeleton above={[56]} rows={5} height={68} />
+            <div className="px-4 pt-[2px]"><Card radius={12} shadow={SHADOW.flat} pad="h-[52px]">{null}</Card></div>
+            <BoneShifts />
           </SoftScreen>
         }
       >

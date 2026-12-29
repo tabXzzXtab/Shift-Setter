@@ -7,9 +7,10 @@ import { ClockLoader } from "@/components/clock-loader";
 import { useAccount } from "@/lib/account";
 import { AddressField } from "@/components/address-field";
 import {
-  BoneCard, C, Card, DangerButton, PrimaryButton, SecondaryButton, SoftField, SoftInput,
-  Skeleton, SoftDialog, SoftNotice, SoftScreen,
+  C, Card, DangerButton, PrimaryButton, SecondaryButton, SoftField, SoftInput,
+  SoftDialog, SoftNotice, SoftScreen,
 } from "@/components/soft";
+import { Bone, BoneCard, BoneField, Skeleton } from "@/components/skeleton";
 import { DateField } from "@/components/date-field";
 import { CardTitle } from "@/components/card-title";
 import { getSupabase } from "@/lib/supabase/client";
@@ -407,7 +408,18 @@ export default function Page() {
       <Suspense
         fallback={
           <Plain>
-            <Skeleton bare><BoneCard fields={[1, 1, 2]} /><BoneCard sub fields={[1, 1, 1]} /></Skeleton>
+            <Skeleton>
+              <BoneCard pad="p-[18px]">
+                <Bone t={18} w="34%" strong />
+                {PROJEKTET.map((f) => <span key={f.key} className="mt-[14px] block"><BoneField help={!!f.help} /></span>)}
+                <span className="mt-[14px] grid grid-cols-2 gap-[10px]"><BoneField /><BoneField /></span>
+              </BoneCard>
+              <div className="pt-[14px]"><BoneCard pad="p-[18px]">
+                <Bone t={18} w="40%" strong className="mb-1" />
+                <Bone t={14} w="66%" />
+                {BESTALLAREN.map((f) => <span key={f.key} className="mt-[14px] block"><BoneField help={!!f.help} /></span>)}
+              </BoneCard></div>
+            </Skeleton>
           </Plain>
         }
       >

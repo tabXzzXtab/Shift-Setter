@@ -1,6 +1,7 @@
 "use client";
 
 import { C, EmptyState, SHADOW } from "./soft";
+import { Bone, BoneBox, BoneCard } from "./skeleton";
 import { hhmm, longDayHeading } from "@/lib/dates";
 
 
@@ -16,6 +17,16 @@ export type Offer = {
 
 /** The slabs' own shadow -- softer than a card's, because they are not one. */
 const SHADOW_SLAB = "0 6px 16px rgba(36,24,15,.06)";
+
+/** The front card while the offers are on their way. */
+export const BoneOffer = () => (
+  <BoneCard radius={15} shadow={SHADOW.offer} pad="p-5">
+    <Bone t={21} w="66%" strong />
+    <Bone w="78%" className="mt-[2px]" />
+    <BoneBox h={82} radius={10} className="mt-4" />
+    <span className="mt-4 flex gap-[10px]"><BoneBox h={56} pill className="flex-[2]" /><BoneBox h={56} pill className="flex-1" /></span>
+  </BoneCard>
+);
 
 /**
  * Acceptera Pass, as the handoff draws it.

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { era, keep } from "@/lib/cache";
 import { getSupabase } from "@/lib/supabase/client";
 import { C, SHADOW } from "./soft";
 
@@ -22,12 +23,15 @@ export function NotisBell() {
 
   useEffect(() => {
     let live = true;
+    const born = era();
     void (async () => {
       const { count } = await getSupabase()
         .from("my_notification")
         .select("id", { count: "exact", head: true })
         .is("read_at", null);
       if (live) setUnread(count ?? 0);
+      // /notiser leaves room for its button by this while its rows are on the way.
+      if (live && born === era()) keep("notiser-olasta", count ?? 0);
     })();
     return () => { live = false; };
   }, []);

@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, EmptyState, SHADOW, SoftNotice, SoftScreen, Tag, Skeleton,
+  C, EmptyState, SHADOW, SoftNotice, SoftScreen, Tag,
 } from "@/components/soft";
+import { BoneLabel, BoneShift, repeat, Skeleton } from "@/components/skeleton";
 import { useKept, NOTHING } from "@/lib/use-kept";
 import { tapLight } from "@/lib/haptics";
 import { getSupabase } from "@/lib/supabase/client";
@@ -169,7 +170,7 @@ function OppnaPass() {
       )}
 
       {rows === null && (
-        <Skeleton rows={4} height={148} />
+        <Skeleton className="px-4">{repeat(3, <div className="pt-5"><BoneLabel right={42} /><BoneShift action /></div>)}</Skeleton>
       )}
 
       {rows !== null && rows.length === 0 && (

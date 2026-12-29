@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AuthGate } from "@/components/auth-gate";
-import { C, DangerButton, SecondaryButton, EmptyState, SHADOW, SoftDialog, SoftNotice, SoftScreen, SoftToast, Skeleton } from "@/components/soft";
+import { C, DangerButton, SecondaryButton, EmptyState, SHADOW, SoftDialog, SoftNotice, SoftScreen, SoftToast } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { useAccount } from "@/lib/account";
 import { useKept } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
@@ -198,7 +199,13 @@ function AllaProjekt() {
   if (!projects) {
     return (
       <SoftScreen title="Välj ett projekt" back="/">
-        <Skeleton above={[56, 52]} rows={5} height={88} />
+        <Skeleton className="px-4 pt-[6px]">
+          <div className="flex flex-col gap-[10px]">
+            <Pulse><BoneBox h={56} pill strong /></Pulse>
+            <BoneCard radius={14} pad="flex h-[52px] items-center px-[14px]"><Bone t={16} w={108} /></BoneCard>
+            {repeat(6, <BoneCard radius={14} pad="px-4 py-[15px]"><Bone t={18} w="52%" strong /><Bone w="72%" className="mt-[2px]" /></BoneCard>)}
+          </div>
+        </Skeleton>
       </SoftScreen>
     );
   }

@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
-import { Bone, BoneCard, Skeleton, SoftNotice, SoftScreen } from "@/components/soft";
+import { SoftNotice, SoftScreen } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, Skeleton } from "@/components/skeleton";
 import {
   EventCard, HANDELSE_COLUMNS, NyHandelse, pickableFrom, useKonton, type Handelse,
 } from "@/components/handelse";
@@ -87,7 +88,17 @@ function Ett({ id, from }: { id: string; from: string }) {
       <div className="px-4 pt-[2px]">
         {error && <div className="pb-[10px]"><SoftNotice tone="stop">{error}</SoftNotice></div>}
         {event === undefined && (
-          <Skeleton bare><BoneCard sub><Bone w="34%" h={11} line={34} /></BoneCard></Skeleton>
+          <Skeleton>
+            <BoneCard radius={14} pad="px-4 pb-[14px] pt-[15px]">
+              <span className="mb-[3px] flex items-center justify-between">
+                <span className="flex items-center gap-[10px]"><BoneBox h={16} w={16} radius={5} /><Bone t={18} w={150} strong /></span>
+                <Bone w={84} />
+              </span>
+              <Bone w="82%" className="mt-2" />
+              <Bone t={14} w={96} className="mt-3" />
+              <BoneBox h={56} pill className="mt-3" />
+            </BoneCard>
+          </Skeleton>
         )}
         {event === null && !error && <SoftNotice tone="quiet">Ärendet finns inte längre.</SoftNotice>}
         {event && (

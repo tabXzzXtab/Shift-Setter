@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, EmptyState, SHADOW, Segmented, SoftNotice, SoftScreen, Skeleton,
+  C, Card, EmptyState, SHADOW, Segmented, SoftNotice, SoftScreen,
 } from "@/components/soft";
+import { BoneBox, BoneLabel, BoneShift, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { Tillganglighet } from "@/components/tillganglighet";
 import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
@@ -68,7 +69,8 @@ function MinaPass() {
 
   const today = stockholmToday();
 
-  useEffect(() => {
+  // Asked before the page is painted, so that the shapes cost the answer nothing.
+  useLayoutEffect(() => {
     let active = true;
     void (async () => {
       // Everything, not a window: this is the worker's whole record and RLS
@@ -93,7 +95,10 @@ function MinaPass() {
   if (shifts === null) {
     return (
       <SoftScreen title="Se dina pass" back="/">
-        <Skeleton above={[44]} rows={5} height={92} />
+        <Skeleton className="px-4 pt-[2px]">
+          <Pulse><BoneBox radius={13} strong /></Pulse>
+          {repeat(3, <div className="pt-[26px]"><BoneLabel /><BoneShift /></div>)}
+        </Skeleton>
       </SoftScreen>
     );
   }

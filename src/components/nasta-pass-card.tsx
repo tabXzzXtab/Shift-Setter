@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { Bone, BoneCard, C, EmptyState, SectionLabel, SHADOW, Skeleton } from "./soft";
+import { C, EmptyState, SectionLabel, SHADOW } from "./soft";
+import { Bone, BoneBox, BoneCard, Skeleton } from "./skeleton";
 import { useKept } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, longDayHeading, passEndAt, stockholmToday } from "@/lib/dates";
@@ -180,11 +181,14 @@ export function SoftNastaPass({ large = false }: {
       <SectionLabel>Nästa pass</SectionLabel>
 
       {next === undefined && (
-        <Skeleton bare>
-          <BoneCard name={false} labels={false} fields={[1]} field={large ? 75 : 71} round={10}>
-            <span className="mb-4 block rounded-[9px]" style={{ height: large ? 158 : 96, background: C.panel }} />
-            <Bone w="58%" h={17} line={large ? 32 : 27} strong />
-            {large && <Bone w="74%" h={11} line={24} />}
+        <Skeleton>
+          <BoneCard radius={15} pad="pt-4" className={large ? "min-h-[357px]" : ""}>
+            <BoneBox h={large ? 158 : 96} radius={9} className="mx-4" />
+            <span className="block px-5 pb-5 pt-4">
+              <Bone t={large ? 21 : 18} w="60%" strong />
+              {large && <Bone w="82%" className="mt-[2px]" />}
+              <BoneBox h={74.5} radius={10} className="mt-4" />
+            </span>
           </BoneCard>
         </Skeleton>
       )}

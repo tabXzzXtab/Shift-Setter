@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import {
-  BoneCard, C, Card, ChoiceList, DangerButton, EmptyState, SecondaryButton, SHADOW, Skeleton, SoftDialog,
+  C, Card, ChoiceList, DangerButton, EmptyState, SecondaryButton, SHADOW, SoftDialog,
   SoftNotice, Tag,
 } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, repeat, Skeleton } from "./skeleton";
 import { BytArbetsledare, replacementOptions, type Options } from "./byt-arbetsledare";
 import { BytaPlats, swapPartners, type SwapOptions } from "./byta-plats";
 import { HoursField, withTimes, type PlannedHours } from "./hours-field";
@@ -50,6 +51,13 @@ type PassRow = {
   headcount: number;
   people: Person[];
 };
+
+/** ChoiceList while the names are fetched. */
+const boneChoices = (
+  <div className="flex flex-col gap-2">
+    {repeat(3, <BoneCard shadow="none" pad="px-[18px]" className="flex h-[60px] items-center"><Bone t={17} w={148} strong /></BoneCard>)}
+  </div>
+);
 
 /**
  * Everything happening on one day, across every project the viewer can see.
@@ -590,7 +598,7 @@ export function DagPanel({ date, heading = true, project }: {
             Välj vem som är ansvarig för passet {hhmm(assigningLedare.start_time)}–{hhmm(assigningLedare.end_time)}.
           </p>
           {ledareCandidates === null ? (
-            <div className="mb-3"><Skeleton bare rows={3} height={60} /></div>
+            <Skeleton className="mb-3">{boneChoices}</Skeleton>
           ) : ledareCandidates.length === 0 ? (
             <p className="text-[15px] font-medium" style={{ color: C.text2 }}>
               Inga arbetsledare finns registrerade i systemet.
@@ -623,7 +631,7 @@ export function DagPanel({ date, heading = true, project }: {
             Välj vem som tar över ansvaret för passet {hhmm(transferringPass.start_time)}–{hhmm(transferringPass.end_time)}.
           </p>
           {transferCandidates === null ? (
-            <div className="mb-3"><Skeleton bare rows={3} height={60} /></div>
+            <Skeleton className="mb-3">{boneChoices}</Skeleton>
           ) : transferCandidates.length === 0 ? (
             <p className="text-[15px] font-medium" style={{ color: C.text2 }}>
               Inga andra arbetar den här dagen.
@@ -718,7 +726,16 @@ export function DagPanel({ date, heading = true, project }: {
       )}
 
       {passes === null && (
-        <Skeleton bare><BoneCard sub labels={false} fields={[1, 1, 1]} /></Skeleton>
+        <Skeleton>
+          <BoneCard>
+            <Bone t={18} w="50%" strong />
+            <Bone w="42%" /><Bone w="28%" className="mb-[14px]" />
+            <div className="flex flex-col gap-2">
+              {repeat(2, <span className="flex gap-2"><BoneBox radius={10} className="flex-1" /><BoneBox w={52} radius={10} /></span>)}
+              <BoneBox h={48} pill /><BoneBox h={48} pill />
+            </div>
+          </BoneCard>
+        </Skeleton>
       )}
       {/*
         AN EMPTY DAY AND A CANCELLED ONE ARE DIFFERENT FACTS. Nothing was ever

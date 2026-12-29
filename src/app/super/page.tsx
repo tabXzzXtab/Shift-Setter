@@ -5,9 +5,10 @@ import { svDate } from "@/lib/dates";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, EmptyState, PasswordInput, PrimaryButton, SecondaryButton, SectionLabel, Skeleton, SoftDialog, SoftField,
+  C, Card, EmptyState, PasswordInput, PrimaryButton, SecondaryButton, SectionLabel, SoftDialog, SoftField,
   SoftInput, SoftNotice, SoftScreen, SoftSelect, Tag,
 } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, BoneLabel, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { ACTING_ROLE_KEY, HOME_FOR, type ActingRole } from "@/components/agerar-banner";
 import { getSupabase } from "@/lib/supabase/client";
 import { clearCache } from "@/lib/cache";
@@ -35,6 +36,22 @@ const ROLES: { value: ActingRole; label: string }[] = [
   { value: "arbetsledare", label: "Arbetsledare" },
   { value: "arbetare", label: "Arbetare" },
 ];
+
+/** The companies while they are fetched. */
+const BoneTenants = () => (
+  <>
+    <BoneLabel w={88} />
+    <div className="flex flex-col gap-[10px]">
+      {repeat(4, (
+        <BoneCard radius={14} pad="px-4 py-[14px]">
+          <span className="flex justify-between"><Bone t={17} w={160} strong /><Bone t={13} w={60} /></span>
+          <Bone t={14} w={96} className="mt-[2px]" />
+          <span className="flex items-center gap-[10px] pt-[12px]"><BoneBox className="flex-1" /><BoneBox h={56} w={82} pill /></span>
+        </BoneCard>
+      ))}
+    </div>
+  </>
+);
 
 /**
  * The operator's screen -- every tenancy, and the way into one.
@@ -113,7 +130,14 @@ function SuperScreen() {
   }
 
   if (loading || isSuper === null) {
-    return <SoftScreen title="Välj ett företag"><Skeleton above={[56]} rows={3} height={150} /></SoftScreen>;
+    return (
+      <SoftScreen title="Välj ett företag" back="/">
+        <Skeleton className="px-4 pt-[14px]">
+          <Pulse><BoneBox h={56} pill strong className="mb-[14px]" /></Pulse>
+          <BoneTenants />
+        </Skeleton>
+      </SoftScreen>
+    );
   }
 
   if (!isSuper) {
@@ -140,6 +164,7 @@ function SuperScreen() {
         <SecondaryButton href="/super/analytics">Analys</SecondaryButton>
       </div>
 
+      {tenants === null && <Skeleton className="px-4 pt-[14px]"><BoneTenants /></Skeleton>}
       {tenants !== null && tenants.length === 0 && (
         <div className="px-4 pt-[22px]"><EmptyState>Inga företag ännu.</EmptyState></div>
       )}

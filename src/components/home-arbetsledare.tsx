@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 
 import { SoftNastaPass } from "./nasta-pass-card";
 import {
-  Bone, C, Card, GroupedList, HomeTitle, SHADOW, SignOut, Skeleton, SoftNotice, SoftSheet,
+  C, Card, GroupedList, HomeTitle, SHADOW, SignOut, SoftNotice, SoftSheet,
 } from "./soft";
+import { Bone, Pulse, Skeleton } from "./skeleton";
 import { pendingDays } from "@/lib/pending-days";
 import { fel } from "@/lib/fel";
 import { useKept } from "@/lib/use-kept";
@@ -174,9 +175,7 @@ export function HomeArbetsledare() {
           </div>
           {waiting === null ? (
             <div className="mb-[18px]">
-              <Skeleton bare>
-                <span className="block"><Bone w={132} h={28} line={40} strong /><Bone w="78%" line={22} /></span>
-              </Skeleton>
+              <Skeleton><Pulse><Bone t={34} line={35.7} w={128} strong className="mb-1" /><Bone w="86%" /></Pulse></Skeleton>
             </div>
           ) : (<>
           <div

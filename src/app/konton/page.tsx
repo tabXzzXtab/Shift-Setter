@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
   Avatar, C, ChevronRight, DangerButton, EmptyState, SecondaryButton, SHADOW,
-  SoftDialog, SoftInput, SoftNotice, SoftScreen, SoftToast, Skeleton,
+  SoftDialog, SoftInput, SoftNotice, SoftScreen, SoftToast,
 } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, BoneLabel, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, type Role } from "@/lib/account";
@@ -162,7 +163,22 @@ function AllaKonton() {
   if (rows === null) {
     return (
       <SoftScreen title="Hitta ett konto" back="/installningar">
-        <Skeleton above={[56, 52]} rows={7} height={64} />
+        <Skeleton className="px-4 pt-[2px]">
+          <Pulse><span className="flex gap-[10px]"><BoneBox h={56} pill strong className="flex-1" /><BoneBox h={56} pill strong className="flex-1" /></span></Pulse>
+          <div className="pb-6 pt-[18px]"><BoneCard radius={14} pad="flex h-[52px] items-center px-[14px]"><Bone t={16} w={148} /></BoneCard></div>
+          <BoneLabel w={132} />
+          <div className="flex flex-col gap-[10px]">
+            {repeat(6, (
+              <BoneCard radius={14} pad="p-[10px]" className="flex items-center gap-[10px]">
+                <span className="flex min-w-0 flex-1 items-center gap-3 px-2 py-[6px]">
+                  <BoneBox h={44} w={44} radius={13} />
+                  <span className="block min-w-0 flex-1"><Bone t={17} w="68%" strong /><Bone t={14} w="86%" /></span>
+                </span>
+                <span className="block w-12" />
+              </BoneCard>
+            ))}
+          </div>
+        </Skeleton>
       </SoftScreen>
     );
   }

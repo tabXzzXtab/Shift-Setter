@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
-import { BoneCard, C, Skeleton, SoftNotice, SoftScreen } from "@/components/soft";
-import { OfferStack, type Offer } from "@/components/offer-stack";
+import { C, SoftNotice, SoftScreen } from "@/components/soft";
+import { BoneOffer, OfferStack, type Offer } from "@/components/offer-stack";
+import { BoneLabel, Skeleton } from "@/components/skeleton";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
 import { tourSignal } from "@/lib/tour/signal";
@@ -81,7 +82,7 @@ function Acceptera() {
   if (offers === null) {
     return (
       <SoftScreen title="Välj ditt pass" back="/" subtitle={LINE}>
-        <Skeleton kicker><BoneCard sub labels={false} fields={[1, 2]} field={56} /></Skeleton>
+        <Skeleton className="px-4 pt-[2px]"><BoneLabel w={110} /><BoneOffer /></Skeleton>
       </SoftScreen>
     );
   }

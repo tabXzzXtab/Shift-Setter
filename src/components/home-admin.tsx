@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { useTourSandbox } from "./tour/tour-provider";
 import { SANDBOX_PROJECT } from "@/lib/tour/sandbox";
 import {
-  C, EmptyState, GroupedList, HomeTitle, SHADOW, SignOut, SoftNotice, SoftSheet, Skeleton,
+  C, EmptyState, GroupedList, HomeTitle, SHADOW, SignOut, SoftNotice, SoftSheet,
 } from "./soft";
+import { Bone, BoneCard, repeat, Skeleton } from "./skeleton";
 import { useKept, NOTHING } from "@/lib/use-kept";
 import { collect } from "@/lib/cache";
 import { getSupabase } from "@/lib/supabase/client";
@@ -225,7 +226,11 @@ export function HomeAdmin() {
           </div>
 
           {list === null && (
-            <Skeleton bare rows={4} height={76} />
+            <Skeleton>
+              <div className="flex flex-col gap-2">
+                {repeat(6, <BoneCard shadow="none" pad="px-[18px] py-[14px]"><Bone t={16} w="46%" strong /><Bone t={14} w="68%" /></BoneCard>)}
+              </div>
+            </Skeleton>
           )}
           {list !== null && list.length === 0 && <EmptyState>Inga projekt än.</EmptyState>}
 

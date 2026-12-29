@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
-  Bone, BoneCard, C, Avatar, Card, PrimaryButton, SHADOW, SecondaryButton, SectionLabel, Skeleton, SoftField, SoftInput, SoftNotice, SoftScreen, SoftSelect, SoftToast, Switch,
+  C, Avatar, Card, PrimaryButton, SHADOW, SecondaryButton, SectionLabel, SoftField, SoftInput, SoftNotice, SoftScreen, SoftSelect, SoftToast, Switch,
 } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, BoneField, Skeleton } from "@/components/skeleton";
+import { ClockLoader } from "@/components/clock-loader";
 import { CardTitle } from "@/components/card-title";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAccount, ROLE_LABEL, type Role } from "@/lib/account";
@@ -114,7 +116,9 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   const isAdmin = account?.role === "admin";
   const isSelf = Boolean(target && account && target === account.id);
 
-  useEffect(() => {
+  // Asked before the page is painted, not after: nothing is kept for this one,
+  // so every visit waits for the answer.
+  useLayoutEffect(() => {
     if (!target) return;
     let live = true;
     void (async () => {
@@ -269,34 +273,48 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   const set = (k: TextKey, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
   const back = isSelf ? "/" : "/installningar";
 
-  if (!row || !form) {
-    return (
-      <SoftScreen title="Konto" back={back}>
-        <Skeleton>
-          <BoneCard name={false} labels={false} fields={[1]} field={48} round={24}>
-            <span className="flex items-center gap-[14px]">
-              <span className="block h-[72px] w-[72px] rounded-full" style={{ background: C.panel }} />
-              <span className="block min-w-0 flex-1"><Bone w="62%" h={18} line={33} strong /><Bone w="80%" h={11} line={22} /></span>
-            </span>
-          </BoneCard>
-          <BoneCard fields={[1, 2]} />
-          <BoneCard fields={[2, 1]} />
-        </Skeleton>
-      </SoftScreen>
-    );
-  }
-
   // The two lines. Your own page is for keeping your details right, and for
   // anyone who is paid through it the account number is what goes wrong; the
   // admin holds no worker row and is not. Somebody else's page is an admin
   // changing an account, where the role is the field that costs the most.
-  const who = row.name ?? row.email ?? "kontot";
-  const title = isSelf
+  const own = isSelf || !askedId;
+  const who = row?.name ?? row?.email ?? "kontot";
+  const title = own
     ? "Uppdatera dina uppgifter"
-    : `Ändra ${who}${/[sxz]$/i.test(who) ? "" : "s"} konto`;
-  const line = isSelf
-    ? (row.role === "admin" ? undefined : "Kontrollera att clearing- och kontonumret stämmer.")
-    : "Kontrollera rollen innan du sparar.";
+    : !row ? "Konto" : `Ändra ${who}${/[sxz]$/i.test(who) ? "" : "s"} konto`;
+  const line = own
+    ? ((row ?? account)?.role === "admin" ? undefined : "Kontrollera att clearing- och kontonumret stämmer.")
+    : row || isAdmin ? "Kontrollera rollen innan du sparar." : undefined;
+
+  // Whose page it is, and as what, decides the title and the cards.
+  if (!account && (!row || !form)) return <ClockLoader />;
+  if (!row || !form) {
+    return (
+      <SoftScreen title={title} back={own ? "/" : back} subtitle={line}>
+        <Skeleton className="px-4 pt-[2px]">
+          <BoneCard pad="p-[18px]">
+            <span className="flex items-center gap-[14px]">
+              <BoneBox h={72} w={72} radius={22} className="shrink-0" />
+              <span className="block min-w-0 flex-1"><Bone t={22} w="78%" strong /><Bone w="96%" /><Bone t={13} w={76} className="mt-[2px]" /></span>
+            </span>
+            <BoneBox h={48} pill className="mt-4" />
+            {isAdmin && <span className="mt-[18px] flex flex-col gap-[14px]"><BoneField /><BoneField help /></span>}
+          </BoneCard>
+          {isAdmin && <div className="pt-[14px]"><BoneCard pad="p-[18px]"><BoneField /></BoneCard></div>}
+          {CARDS.map((card) => (
+            <div key={card.title} className="pt-[14px]"><BoneCard>
+              <Bone t={18} w="34%" strong />
+              {card.rows.map((r, i) => (
+                <span key={i} className="mt-[14px] flex gap-[10px]">
+                  {r.map(([k, , , flex]) => <span key={k} className="block" style={{ flex }}><BoneField /></span>)}
+                </span>
+              ))}
+            </BoneCard></div>
+          ))}
+        </Skeleton>
+      </SoftScreen>
+    );
+  }
 
   return (
     <SoftScreen title={title} back={back} subtitle={line}>

@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
-import { C, EmptyState, SecondaryButton, SoftNotice, SoftScreen, Skeleton } from "@/components/soft";
+import { C, EmptyState, SecondaryButton, SoftNotice, SoftScreen } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { useKept, NOTHING } from "@/lib/use-kept";
+import { peek } from "@/lib/cache";
 import { getSupabase } from "@/lib/supabase/client";
 import { fel } from "@/lib/fel";
 import { svDate } from "@/lib/dates";
@@ -77,12 +79,23 @@ function Notiser() {
     <SoftScreen
       title="Notiser"
       back="/"
-      subtitle={rows && rows.length > 0 ? (unread === 0 ? "Allt är läst." : `${unread} olästa`) : undefined}
+      subtitle={rows === null ? <Pulse><Bone w={104} strong /></Pulse> : rows.length > 0 ? (unread === 0 ? "Allt är läst." : `${unread} olästa`) : undefined}
     >
       {error && <div className="px-4 pt-[6px]"><SoftNotice tone="stop">{error}</SoftNotice></div>}
 
       {rows === null && (
-        <Skeleton rows={6} height={84} />
+        <Skeleton className="px-4">
+          {!!peek<number>("notiser-olasta") && <Pulse className="pt-[6px]"><BoneBox h={56} pill strong /></Pulse>}
+          <div className="flex flex-col gap-[8px] pt-[14px]">
+            {repeat(5, (
+              <BoneCard shadow="none" pad="px-[18px] py-[14px]">
+                <Bone t={13} w={92} />
+                <Bone t={17} w="58%" strong className="mt-[3px]" />
+                <Bone w="94%" className="mt-[2px]" /><Bone w="46%" />
+              </BoneCard>
+            ))}
+          </div>
+        </Skeleton>
       )}
 
       {rows !== null && rows.length === 0 && !error && (

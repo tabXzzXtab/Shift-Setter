@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import {
-  C, Card, ChevronRight, EmptyState, Segmented, SoftNotice, SoftScreen, Tag, Skeleton,
+  C, Card, ChevronRight, EmptyState, Segmented, SoftNotice, SoftScreen, Tag,
 } from "@/components/soft";
+import { Bone, BoneBox, BoneCard, Pulse, repeat, Skeleton } from "@/components/skeleton";
 import { useKept, NOTHING } from "@/lib/use-kept";
 import { getSupabase } from "@/lib/supabase/client";
 import { hhmm, longDayHeading, svDate } from "@/lib/dates";
@@ -49,6 +50,24 @@ function routeLabel(route: string | null, reviewer: string | null): string {
 }
 
 /** 12/700/+1 uppercase, the handoff's day header. */
+/** Rows of days; `done` is a finished one, with its people and what was done. */
+function BoneDays({ done = false }: { done?: boolean }) {
+  return (
+    <Skeleton className="px-4">
+      {repeat(done ? 3 : 4, (
+        <div className="pt-[14px]">
+          <BoneCard radius={done ? 16 : 14}>
+            <span className="mb-[2px] flex justify-between"><Bone t={12} w={96} />{done && <Bone t={13} w={72} />}</span>
+            <Bone t={done ? 22 : 18} w="58%" strong />
+            <Bone w="66%" className="mt-[6px]" />
+            {done && <><Bone t={14} w="48%" className="mt-[2px]" /><BoneBox h={89} radius={10} className="mt-[14px]" /><Bone w="76%" className="mt-[14px]" /></>}
+          </BoneCard>
+        </div>
+      ))}
+    </Skeleton>
+  );
+}
+
 function Kicker({ children }: { children: React.ReactNode }) {
   return (
     <div
@@ -93,7 +112,8 @@ function Bekraftelser() {
   if (loading) {
     return (
       <SoftScreen title="Bekräftelser" back="/">
-        <Skeleton above={[44]} rows={4} height={104} />
+        <Skeleton className="px-4 pt-[2px]"><Pulse><BoneBox radius={13} strong /></Pulse></Skeleton>
+        <BoneDays />
       </SoftScreen>
     );
   }
@@ -171,7 +191,7 @@ function AttGranska() {
 
   if (days === undefined) {
     return (
-      <Skeleton rows={4} height={104} />
+      <BoneDays />
     );
   }
 
@@ -260,7 +280,7 @@ function AttBekrafta() {
 
   if (waiting === undefined) {
     return (
-      <Skeleton rows={4} height={104} />
+      <BoneDays />
     );
   }
 
@@ -424,7 +444,7 @@ function Historik() {
 
   if (days === undefined) {
     return (
-      <Skeleton rows={4} height={104} />
+      <BoneDays done />
     );
   }
 
