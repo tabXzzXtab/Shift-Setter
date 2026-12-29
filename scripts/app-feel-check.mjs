@@ -18,6 +18,8 @@
  *   back     Spara ändringar returns to the page before, with the toast on it,
  *            and to the project's own page when there is none
  *   foretag  side padding, and a wide and a tall logo shown whole
+ *   settings Inställningar: each Spara is white until its own values change,
+ *            orange then, white again when typed back or saved
  *   bounce   rubber-banding is allowed on a page and not under a dialog
  *
  *   BASE_URL=http://localhost:4173 node scripts/app-feel-check.mjs
@@ -549,6 +551,58 @@ const T = {
     const pad = await page.evaluate(() => [...document.querySelectorAll("main input:not([type=file]),main button,main [data-logo-slot]")].map((e) => { let c = e; while (c.parentElement && !(getComputedStyle(c).borderRadius !== "0px" && c.offsetWidth > 300)) c = c.parentElement; const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; }).filter(([l, r]) => l < 16 || r < 16));
     check(pad.length === 0, "Företaget has 16 px on both sides", JSON.stringify(pad.slice(0, 4)));
     await page.screenshot({ path: `${ART}/foretag.png`, fullPage: true });
+    await page.context().close();
+  },
+
+  async settings() {
+    const page = await phone();
+    await login(page, ADMIN);
+    // The save is answered here, so the company's own row is never written.
+    let refuse = false, writes = 0;
+    await page.route("**/rest/v1/bolag_settings*", (r) => {
+      if (r.request().method() === "GET") return r.continue();
+      writes++;
+      return refuse ? r.fulfill({ status: 500, json: { message: "no" } }) : r.fulfill({ status: 201, body: "" });
+    });
+    await page.goto(`${BASE}/installningar/`);
+    const ORANGE = "rgb(232, 122, 70)", WHITE = "rgb(255, 255, 255)";
+    const rast = page.getByRole("button", { name: "Spara Rast Förslag", exact: true });
+    const antal = page.getByRole("button", { name: "Spara antal", exact: true });
+    const colour = (b) => b.evaluate((e) => getComputedStyle(e).backgroundColor);
+    const is = async (b, want, m) => {
+      let got; for (let i = 0; i < 40 && (got = await colour(b)) !== want; i++) await page.waitForTimeout(100);
+      check(got === want, m, got);
+    };
+    const first = page.getByLabel("Preset 1 minuter"), val5 = page.getByLabel("Val 5 antal arbetare");
+    // The default buttons open when the company's own values have arrived.
+    await page.locator("button[aria-pressed]:not([disabled])").first().waitFor({ timeout: 15000 });
+    await is(rast, WHITE, "Spara Rast Förslag is white with nothing changed");
+    await is(antal, WHITE, "Spara antal is white with nothing changed");
+    check(await rast.isDisabled() && await antal.isDisabled(), "and neither can be pressed");
+    await page.screenshot({ path: `${ART}/settings-rest.png`, fullPage: true });
+    const was = await first.inputValue(), was5 = await val5.inputValue();
+    const other = was === "20" ? "25" : "20", other5 = was5 === "30" ? "29" : "30";
+    await first.fill(other);
+    await is(rast, ORANGE, "a changed rast turns its own button orange");
+    await is(antal, WHITE, "and not the other one");
+    await page.screenshot({ path: `${ART}/settings-changed.png`, fullPage: true });
+    await first.fill(was);
+    await is(rast, WHITE, "typed back, it is white again");
+    await first.fill("");
+    await is(rast, ORANGE, "an emptied field is a change");
+    await first.fill(other);
+    refuse = true;
+    await rast.click();
+    await page.waitForTimeout(600);
+    await is(rast, ORANGE, "a refused save leaves it orange");
+    refuse = false;
+    await rast.click();
+    await is(rast, WHITE, "a saved one is white");
+    await val5.fill(other5);
+    await is(antal, ORANGE, "a changed antal turns its own button orange");
+    await antal.click();
+    await is(antal, WHITE, "and white once saved");
+    check(writes === 3, "three saves were sent", String(writes));
     await page.context().close();
   },
 

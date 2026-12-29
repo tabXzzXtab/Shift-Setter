@@ -30,6 +30,26 @@ import { useTourReplay } from "@/components/tour/tour-provider";
  * "Alla Konton" moved to /konton; this URL is now the settings hub,
  * matching the Inställningar entry that replaced Guide in every home menu.
  */
+/** Typed values that differ from the saved ones; "15" typed back over 15 is no change. */
+function differs(typed: readonly string[], saved: readonly number[]) {
+  return typed.some((v, i) => v.trim() === "" || Number(v) !== saved[i]);
+}
+
+/**
+ * White and resting while there is nothing to save, orange once there is
+ * (owner, 2026-12-29).
+ */
+function SaveButton({ changed, busy, onClick, children }: {
+  changed: boolean;
+  busy: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return changed
+    ? <PrimaryButton onClick={onClick} disabled={busy}>{busy ? "Sparar…" : children}</PrimaryButton>
+    : <SecondaryButton disabled>{children}</SecondaryButton>;
+}
+
 function Installningar() {
   const replay = useTourReplay();
   /** The row has been read; nothing saves before it has, so a save never overwrites unseen values. */
@@ -37,6 +57,7 @@ function Installningar() {
   const [inputs, setInputs] = useState<[string, string, string]>(
     DEFAULT_PRESETS.map(String) as [string, string, string],
   );
+  const [savedPresets, setSavedPresets] = useState<Presets>([...DEFAULT_PRESETS]);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +74,7 @@ function Installningar() {
       const s = await loadCompanySettings();
       if (!live) return;
       setInputs(s.presets.map(String) as [string, string, string]);
+      setSavedPresets(s.presets);
       setWorkerOptions(s.workerOptions);
       setOptionInputs(s.workerOptions.map(String));
       setDefaultWorkers(s.defaultWorkers);
@@ -83,6 +105,9 @@ function Installningar() {
     const err = await saveBreakPresets(parsed as unknown as Presets);
     setBusy(false);
     if (err) { setError(err); return; }
+    setSavedPresets(parsed as unknown as Presets);
+    // Shown as saved, unless somebody typed on while it was saving.
+    setInputs((now) => (now === inputs ? parsed.map(String) as [string, string, string] : now));
     setSaved("Preseter sparade.");
   }
 
@@ -174,17 +199,16 @@ function Installningar() {
           </div>
 
           <div className="mt-[18px]">
-            <PrimaryButton onClick={() => void handleSave()} disabled={busy || !loaded}>
-              {busy ? "Sparar…" : "Spara preseter"}
-            </PrimaryButton>
+            <SaveButton changed={loaded && differs(inputs, savedPresets)} busy={busy} onClick={() => void handleSave()}>
+              Spara Rast Förslag
+            </SaveButton>
           </div>
         </Card>
       </div>
 
       {/* ---- Antal arbetare ----
           The five counts are typed and saved like the break presets, with their
-          own Spara (white: one filled button per screen, and it is Spara
-          preseter's). The default under them is still saved on the tap. */}
+          own Spara. The default under them is still saved on the tap. */}
       <div className="px-4 pb-[14px]">
         <SectionLabel>Antal arbetare</SectionLabel>
         <Card radius={16} pad="p-[18px]">
@@ -226,9 +250,9 @@ function Installningar() {
           </div>
 
           <div className="mt-[18px]">
-            <SecondaryButton onClick={() => void handleSaveOptions()} disabled={busy || !loaded}>
+            <SaveButton changed={loaded && differs(optionInputs, workerOptions)} busy={busy} onClick={() => void handleSaveOptions()}>
               Spara antal
-            </SecondaryButton>
+            </SaveButton>
           </div>
 
           <div
