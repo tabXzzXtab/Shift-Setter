@@ -25,6 +25,7 @@ export type Database = {
           deleted_at: string | null
           has_seen_tour: boolean
           id: string
+          no_analytics: boolean
           role: Database["public"]["Enums"]["app_role"]
           super_admin: boolean
           tenant_id: string
@@ -36,6 +37,7 @@ export type Database = {
           deleted_at?: string | null
           has_seen_tour?: boolean
           id: string
+          no_analytics?: boolean
           role?: Database["public"]["Enums"]["app_role"]
           super_admin?: boolean
           tenant_id?: string
@@ -47,6 +49,7 @@ export type Database = {
           deleted_at?: string | null
           has_seen_tour?: boolean
           id?: string
+          no_analytics?: boolean
           role?: Database["public"]["Enums"]["app_role"]
           super_admin?: boolean
           tenant_id?: string
@@ -230,6 +233,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
           updated_by: string | null
+          work_years: number
           workers_1: number
           workers_2: number
           workers_3: number
@@ -244,6 +248,7 @@ export type Database = {
           tenant_id?: string
           updated_at?: string
           updated_by?: string | null
+          work_years?: number
           workers_1?: number
           workers_2?: number
           workers_3?: number
@@ -258,6 +263,7 @@ export type Database = {
           tenant_id?: string
           updated_at?: string
           updated_by?: string | null
+          work_years?: number
           workers_1?: number
           workers_2?: number
           workers_3?: number
@@ -2504,6 +2510,17 @@ export type Database = {
       }
       replace_leader: {
         Args: { p_tilldelning: string; p_worker: string }
+        Returns: undefined
+      }
+      retention_status: {
+        Args: never
+        Returns: {
+          last_error: string
+          last_run: string
+        }[]
+      }
+      set_company_end: {
+        Args: { p_last_day: string; p_tenant: string }
         Returns: undefined
       }
       swap_leaders: { Args: { p_a: string; p_b: string }; Returns: undefined }

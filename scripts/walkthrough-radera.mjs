@@ -253,8 +253,8 @@ try {
   });
   await alone.goto(`${BASE}/konto/`, { waitUntil: "networkidle" });
   await press(box(alone), "Radera mitt konto");
-  ok(/företaget stängs/.test(await dialog(alone).innerText()) && /Inget arbete raderas/.test(await dialog(alone).innerText()),
-    "with nobody left the dialog says the company is shut and nothing is erased");
+  ok(/företaget stängs/.test(await dialog(alone).innerText()) && /raderas inom 90 dagar/.test(await dialog(alone).innerText()),
+    "with nobody left the dialog says the company is shut and erased within 90 days");
   await alone.shot("7-stanger");
   await dialog(alone).getByRole("button", { name: "Radera mig och stäng företaget", exact: true }).click();
   await alone.waitForURL(/\/login/, { timeout: 20000 });

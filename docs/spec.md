@@ -417,7 +417,7 @@ Soft-deletable. Sensitive: a worker must never see a colleague's personal data.
 
 Required at creation: **name** and **email**. The email need not be verified or even real — it is the login identifier.
 
-Optional, fillable by the worker later in their own profile: phone, personnummer, bank number, clearing number, profile picture.
+Optional, fillable by the worker later in their own profile: phone, personnummer (checked against its control digit, read by the person and an admin only), bank number, clearing number, profile picture.
 
 There is no fastanställd flag. It was considered and removed — the owner sets the shifts and makes sure people get work, so an automatic always-include rule added complexity across the tiers, the exclusion filter and the availability logic without earning it.
 
@@ -476,7 +476,7 @@ The one account this cannot touch is the last active admin, which invariant 11 r
 |---|---|
 | Kept, under the name, marked "(borttaget konto)" | shifts, assignments, stamps, confirmed hours, confirmations, Arbetsdagbok rows. They count in project totals (invariant 8) |
 | Removed | the login (deleted, not banned), e-mail, phone, address, next of kin, profile picture, push tokens, notices, own ärenden, förval, offers, project memberships |
-| Kept until an admin says the pay has gone out | personnummer, clearing and account number, bankgiro, and the firm's name and numbers for somebody who invoices. Only for a person with confirmed hours, or with a shift on a day that is not closed yet, one cancelled after they clocked in included; otherwise removed with the rest |
+| Kept until an admin says the pay has gone out, 12 months at the most | personnummer, clearing and account number, bankgiro, and the firm's name and numbers for somebody who invoices. Only for a person with confirmed hours, or with a shift on a day that is not closed yet, one cancelled after they clocked in included; otherwise removed with the rest |
 | Released | shifts not started, refilled exactly as a pause does it. A shift already running stays |
 
 The app does not record what has been paid, so nothing works it out: the admin presses **Lön utbetald, ta bort bankuppgifter** under Borttagna konton on Hitta ett konto (`clear_pay_details()`). `removed_account` is what that list reads, admin only.
@@ -565,7 +565,7 @@ A worker who already holds an assignment on that date is invisible for that date
 
 A hand-picked worker who did not pre-pick a day is not a mistake to warn about. Not marking a day means they cannot work it. They still reach Acceptera Pass later if they are free, but nothing is wrong and the leader needs no notice.
 
-*Tier 2 — Övriga förvalda.* Everyone else who pre-picked that day. Ordered by: fewest shifts held that week ranks highest. A shift counts whether or not it has been confirmed. Each lateness mark pushes a worker one position down, cumulatively and permanently. Ties break randomly.
+*Tier 2 — Övriga förvalda.* Everyone else who pre-picked that day. Ordered by: fewest shifts held that week ranks highest. A shift counts whether or not it has been confirmed. Each lateness mark pushes a worker one position down at the NEXT automatic placement, which spends it (owner, 2026-12-30; `app.late_spent`). Several unspent marks add up; `worker.late_marks` stays the count of what happened. Ties break randomly.
 
 **No shortfall warning at creation.** The creation screen used to warn when the slots outnumbered the workers who had marked those days; that was removed on 30 Sep 2026 at the owner's request. The batch arithmetic ("N rad(er) × N dag(ar) = N pass, N platser") shows only when two or more days are selected -- on one day it restates the rows on screen. Slots nobody marked still go out as Acceptera Pass, and the result screen still reports how many were filled. **Worker availability never blocks creation**: Skapa is held back only by what a pass cannot exist without -- a project, a day, hours on every row -- and while it is grey it names which one is missing. A company with no projects is told so and pointed at Skapa projekt. The headcount stepper runs to the database's own ceiling of 99.
 
@@ -670,7 +670,7 @@ From the shift calendar, and nowhere else. **Ta bort detta pass** appears on a p
 **Step 6 — The day happens**
 Workers clock themselves in and out. The timestamp is the server's, never the phone's — a phone running ten minutes fast writes ten minutes of error into evidence of hours worked and nobody would notice.
 
-**Lunch is stamped too: Stämpla In → Lunch Paus → Fortsätt Passet → Stämpla Ut.** Every press is a row in `stamp_event` — append-only evidence like the clock stamps (invariant 3), written only by `public.stamp()`, which keeps the order: a break only while clocked in, one at a time, and as many as the day has. **Stämpla Ut during a break ends the break at the same instant**, so nobody who leaves from lunch is stuck. Only arriving and leaving are geofenced; a break is often taken off site. `clock_in` / `clock_out` stay the working values every screen reads, written in the same transaction as the event.
+**Lunch is stamped too: Stämpla In → Lunch Paus → Fortsätt Passet → Stämpla Ut.** Every press is a row in `stamp_event` — append-only evidence like the clock stamps (invariant 3), written only by `public.stamp()`, which keeps the order: a break only while clocked in, one at a time, and as many as the day has. **Stämpla Ut during a break ends the break at the same instant**, so nobody who leaves from lunch is stuck. Only arriving and leaving are geofenced; a break is often taken off site. While the check is switched off (`GEOFENCE_ENABLED` in `src/lib/geo.ts`), no screen and no tour step mentions the 4 km (owner, 2026-12-30). `clock_in` / `clock_out` stay the working values every screen reads, written in the same transaction as the event.
 
 **A break is never hours.** Bekräfta and Granska show it beside the stamps — *Lunch 11:30–12:05 · 35 min* — and the hours are still typed (invariant 1). The one place a break changes a figure is the bristsurvey, which subtracts stamped breaks from the clock span. There is no correcting a break's times at launch.
 
@@ -797,7 +797,7 @@ That block is the entire enforcement mechanism. The admin needs the document; on
 8. **Deleted projects, and workers removed without history, count nowhere.** An account deleted by its owner or an admin keeps its recorded work, which still counts.
 9. **Dates are Stockholm-anchored.** Month windows half-open. A shift must never file under the wrong month because UTC midnight hasn't arrived yet.
 10. **A worker sees their hours only once an Arbetsdagbok covering that date has been generated,** and the number shown is exactly what was filed. Confirmation alone is not enough: a confirmed day can still be edited at stage two, and a number that shrinks when someone corrects it is worse than no number. Until the document exists the worker is told which of the two states applies — not confirmed yet, or confirmed and waiting to be filed — rather than being shown a blank.
-11. **The last active admin cannot be removed, demoted, or paused.** Admin is the only role that can change a role, so admin is the one whose disappearance is unrecoverable: otherwise nobody can promote anyone back and the system needs direct database access to recover. Leaders are not scarce in this sense — the guard counts active admins, and it does not protect the last arbetsledare. The last admin may delete their login only when no other active user exists. The company is then shut, never erased, and only the operator can reopen it.
+11. **The last active admin cannot be removed, demoted, or paused.** Admin is the only role that can change a role, so admin is the one whose disappearance is unrecoverable: otherwise nobody can promote anyone back and the system needs direct database access to recover. Leaders are not scarce in this sense — the guard counts active admins, and it does not protect the last arbetsledare. The last admin may delete their login only when no other active user exists. The company is then shut, only the operator can reopen it, and it is erased within 90 days if nobody does.
 
 ---
 
@@ -981,8 +981,8 @@ without asking us.
 ### The last one out
 
 The last admin may delete their login only when no other active user exists.
-The company is then shut, never erased, and only the operator can reopen it
-(owner, 2026-12-28). Somebody paused cannot sign in, so they are not an active
+The company is then shut, only the operator can reopen it, and it is erased
+within 90 days if nobody does (owner, 2026-12-28 and 2026-12-30). Somebody paused cannot sign in, so they are not an active
 user; anybody active is somebody to hand over to instead.
 
 `tenant.closed_at` is the mark, and `app.current_tenant_id()` treats it as it
@@ -997,6 +997,36 @@ the dialog is open, so the app sends `p_close` only when the dialog said the
 company is shut; without it the database refuses and the dialog is drawn again.
 Nobody becomes active in a shut company: an account created or unpaused at the
 same moment waits for the closing and is then refused.
+
+### What is deleted, and when
+
+**The database deletes what the privacy policy promises, by itself** (owner,
+2026-12-30, migration `20261230120000`). `app.retention_run()` runs every night
+at 02:17 UTC; it is the only scheduled job (`cron.job`, asserted by the suite).
+
+| What | When it goes |
+|---|---|
+| Statistics (`analytics_event`) | 12 months after it was received |
+| A deleted account's personnummer, bank and company details | when the admin presses Lön utbetald, 12 months after the deletion at the latest |
+| A company, its people, logins and files | the night it reaches 89 days after its end date or its closing, whichever came first, so 90 is never passed |
+| Shifts, days, hours, Arbetsdagbok rows | after `bolag_settings.work_years` whole years from the end of the year they were done: 7 to 10, chosen under Inställningar, 7 unless somebody chooses. A deleted person's name goes with the last of their work |
+| IP addresses of wrong PIN attempts | after a day |
+
+- **Korperation (`owner`) is never erased**, and neither is a company with no end
+  date that has not been closed. The operator gives a company its last day on
+  `/super` (`set_company_end`), never one that has passed, and `/super` prints
+  the date everything goes.
+- **The guards open for the job alone**, by `app.being_erased(tenant)`: a row it
+  writes and removes inside its own transaction. No client can call any of it.
+- **Files.** SQL may not delete a storage object, so its name goes on
+  `app.storage_purge` and the Storage API is asked to delete it. The request
+  carries the public anon key; a policy lets a visitor delete a file only while
+  it is on that list. A file still there the next night is asked for again.
+- **A failure is seen.** Each part fails alone and writes to `app.retention_log`
+  (counts, never people). `/super` says when a night failed or did not run.
+- **Seven years** is bokföringslagen 7 kap. 2 §, counted from the end of the
+  calendar year in which the financial year ended. A company whose financial
+  year is not the calendar year needs eight, and the screen says so.
 
 A paused person left behind reads **Företaget är stängt** (`tenant_status()`
 answers `closed`) and can still delete their own account. The organisation
@@ -1120,7 +1150,9 @@ and a byte order mark, which is what a Swedish Excel opens as columns.
 
 **Write-only.** One INSERT policy: your own tenancy, the role you actually hold, never the operator. No SELECT, UPDATE or DELETE for anybody, a company's own admin included. The operator reads **aggregates only**, through `analytics_screen_times` (visits, average, median and p90 per screen and role, plus tap counts) and `analytics_taps` (a 20-column grid across the viewport, rows in twentieths of a screen height down the page), both refusing anyone but a super admin. They **cross tenancies on purpose** — the operator's sanctioned exception — and `p_tenant` narrows to one company. **/super/analytics** draws both: time per screen per role, and a heatmap with its busiest cells also listed in words.
 
-**Kept indefinitely.** There is no retention and nothing prunes the table; no cron exists to do it. Roughly 100–300 rows per person per active day.
+**Kept for 12 months**, then deleted by the night's job (*What is deleted, and when*). Roughly 100–300 rows per person per active day.
+
+**Somebody who objects is left out.** `account.no_analytics`, refused by the insert policy. They tell the operator, who enters the company and turns off **Räknas i statistiken** on the person's page (owner, 2026-12-30); nobody else sees the switch. Rows already there name nobody and cannot be found again.
 
 **A company with one admin makes "admin" one person.** Worth remembering when reading a single company's numbers.
 
@@ -1138,7 +1170,8 @@ and a byte order mark, which is what a Swedish Excel opens as columns.
 - **Radera mitt konto** (App Store 5.1.1(v)). At the foot of your own Profil, on "Kontot är inte aktivt" and on "Provperioden är slut", so that no account is without it. The dialog says that access ends now, what is removed, and what stays with the company and why. The rules are under "Deleting an account".
 - **Operator screens do not exist in the app.** `/onboarding` (free periods, "ska betala", invoice e-mail) and `/super` (tenancies and their expiry) send the native shell home (`RouteGuard`, `hiddenInNative`). On the website both are unchanged.
 - **The Arbetsdagbok PDF in the app.** The WebView cannot follow a download link, so in the shell "Ladda ner PDF" writes the file to the app's cache (`@capacitor/filesystem`) and opens the system share sheet on it (`@capacitor/share`) — Spara i Filer, Mail, AirDrop. Dela beside the file name reopens the sheet on the same file. The web keeps its download unchanged. The CSV of new logins on Ny arbetare (flera) works the same way.
-- **Privacy manifest** (`ios/App/App/PrivacyInfo.xcprivacy`). No tracking. One required-reason API: file timestamps (C617.1), from `@capacitor/filesystem`. Declares name, e-mail, phone, address, profile picture, bank details, shifts and hours, emergency contact and company details (linked, app functionality), and screen analytics (not linked). Location is NOT declared: the position read at Stämpla In is compared with the site on the device and never sent or stored. It must be kept in step with the App Store Connect privacy labels.
+- **Privacy manifest** (`ios/App/App/PrivacyInfo.xcprivacy`). No tracking. One required-reason API: file timestamps (C617.1), from `@capacitor/filesystem`. Declares name, e-mail, phone, address, profile picture, bank details (Payment Info), shifts and hours, account id, the phone's push code, and personnummer, emergency contact and company details (linked, app functionality), and screen analytics (linked, because a role held by one person points at them). Location is NOT declared and Info.plist asks for no permission: the distance check is switched off. Switching it on needs the permission text back and the policy changed first. It must be kept in step with the App Store Connect privacy labels.
+- **Integritetspolicy** (App Store 5.1.1(i)). `/integritetspolicy`, open without signing in, linked from the welcome screen, Logga in, your own Profil, Inställningar and the screen of a company that is shut. The text is `src/lib/integritetspolicy.ts`; what it promises is what the night's job does.
 - **Haptics.** A light tap on the screen's filled primary button (Skapa skift, Spara, Stäng passet) and on Stäng Pass. Native only.
 - **Edge to edge** (owner, 2026-12-28). There is no status bar strip: `viewport-fit=cover`, the status bar overlays the WebView and there is no `contentInset`, so the clock floats on the page. Every screen pads itself by `--sat` and `--sab` (`globals.css`), the phone's safe areas, never by `env()` directly. What scrolls up fades out under the clock (`.status-fade`; no height where there is no safe area), and a sticky bar's fade starts at the top edge. `html`, `body` and the WebView share one colour, `#f7f6f3`. The page bounces at both ends like a native one (`MainViewController` in `SceneDelegate.swift` turns it back on, and the colour it uncovers follows the page, orange on the greeting); not under a dialog or sheet, and not during the tour (`overscroll-behavior` in `globals.css`). Once a page has scrolled, the strip behind the clock is solid ground colour. The clock is dark, on the orange greeting too, and light only on the operator's banner (`src/lib/screen-edge.ts`). Overlays are `fixed; inset: 0`: the backdrop covers the whole phone, the sheet pads its foot. A tour step fits one screen, drawing and sentence scaled to it, and opens at its top. In the shell nothing can be selected and no long press opens a callout, except fields and `[data-selectable]` (a login to hand over, an error code, the Arbetsdagbok). `npm run check:safe-area` measures all of it in WebKit except what only a phone has.
 - **Splash**: it is the clock on its tile colour (`#fffcfa`) and is hidden as soon as the first screen mounts, which is the turning clock (6g) at the same size and place. Two differences remain, because the image was not redrawn: its ground is `#fffcfa` where the clock's is white, and its hands meet below the centre, as in the icon.
@@ -1332,7 +1365,7 @@ Nothing here is open. Anything discovered later that is not covered is a stop-an
 - Fastanställd: removed entirely.
 - Hand-picked is a ranking modifier on förval, never a grant. No warning when a pick has not marked a day — not marking it means they cannot work it.
 - Only an arbetare may be hand-picked. An arbetsledare is placed by Step 4b, and picking one onto a worker slot is what takes them off the day they were meant to lead.
-- Tier 1 is ordered the same way as Tier 2: fewest shifts that week first, each lateness mark pushing one position down, ties random.
+- Tier 1 is ordered the same way as Tier 2: fewest shifts that week first, each unspent lateness mark pushing one position down, ties random.
 - Acceptera Pass skips anyone who marked the day can't-work. An explicit no is not asked again.
 - No shortfall notice at creation (removed 30 Sep 2026); the batch arithmetic shows only across two or more days. The result screen reports the fill.
 - Removing a worker reopens the slot; headcount never drops.

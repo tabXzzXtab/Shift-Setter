@@ -11,7 +11,7 @@ import { useKept } from "@/lib/use-kept";
 import { tapLight } from "@/lib/haptics";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays, hhmm, passEndAt, stampToTime, stockholmToday } from "@/lib/dates";
-import { stampGate } from "@/lib/geo";
+import { GEOFENCE_ENABLED, stampGate } from "@/lib/geo";
 import { fel } from "@/lib/fel";
 import { tourSignal } from "@/lib/tour/signal";
 import { NotisBell } from "./notis-bell";
@@ -499,7 +499,8 @@ export function HomeArbetare() {
               <p className="mt-[12px] text-center text-[14px] font-medium" style={{ color: TEXT_2, textWrap: "pretty" }}>
                 {onLunch ? `Lunch sedan ${lunchFrom}. Tryck Fortsätt Passet när du är tillbaka.`
                   : clockedIn ? "Stämpla ut innan du lämnar platsen."
-                    : "Du måste vara inom 4 km från arbetsplatsen."}
+                    : GEOFENCE_ENABLED ? "Du måste vara inom 4 km från arbetsplatsen."
+                      : "Stämpla in när du är på plats."}
               </p>
             </>
         </div>

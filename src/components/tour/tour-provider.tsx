@@ -19,7 +19,7 @@ import { sandboxPayload } from "@/lib/tour/sandbox";
 import { TourBlocker, TourRings } from "./tour-spotlight";
 
 /** Screens nobody is being shown around: signed out, or not a tenancy's app. */
-const OFF_ROUTES = ["/login", "/onboarding", "/super", "/glomt-losenord", "/aterstall-losenord", SETUP_ROUTE];
+const OFF_ROUTES = ["/login", "/onboarding", "/super", "/glomt-losenord", "/aterstall-losenord", "/integritetspolicy", SETUP_ROUTE];
 
 /** How long a nav step waits for its element before it becomes a card. */
 const MISSING_AFTER_MS = 8000;

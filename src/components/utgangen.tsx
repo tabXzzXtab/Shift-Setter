@@ -2,6 +2,8 @@
 
 import { RaderaMittKonto } from "@/components/radera-konto";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { PolicyLink } from "./policy-link";
 import { C, SHADOW } from "./soft";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
@@ -38,6 +40,7 @@ import { STANGT, UTGANGEN } from "@/lib/fel";
  */
 export function Utgangen({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
+  const path = usePathname() ?? "/";
   const [expired, setExpired] = useState<{ name: string; closed: boolean } | null>(null);
 
   useEffect(() => {
@@ -53,7 +56,7 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
     return () => { live = false; };
   }, [session]);
 
-  if (!expired) return <>{children}</>;
+  if (!expired || path.startsWith("/integritetspolicy")) return <>{children}</>;
 
   return (
     <div
@@ -85,7 +88,7 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
       </div>
       {/* The way out for good: an account in a company whose time has run out
           is still an account, and every account can be deleted from the app. */}
-      <div className="w-full max-w-[420px]"><RaderaMittKonto /></div>
+      <div className="w-full max-w-[420px]"><RaderaMittKonto /><PolicyLink /></div>
     </div>
   );
 }

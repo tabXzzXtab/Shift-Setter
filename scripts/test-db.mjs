@@ -738,7 +738,7 @@ const CONTROLS = [
    "TIER.tier2_other_forvalda"],
 
   ["lateness pushes a worker down the list",
-   perturb("+ late_marks as rank_in_tier", "+ 0 as rank_in_tier"),
+   perturb("+ late_unspent as rank_in_tier", "+ 0 as rank_in_tier"),
    "TIER.lateness_demotes"],
 
   ["Handplocka is for arbetare",
@@ -1626,9 +1626,9 @@ const CONTROLS = [
    "LOG.a_deleted_accounts_log_remains"],
 
   // ---- Radera mitt konto (20261228200000) ----------------------------------
-  ["radera -- nothing runs on a timer",
-   "create extension pg_cron",
-   "SHUT.no_scheduled_job"],
+  ["radera -- one job runs on a timer, and no other",
+   "select cron.schedule('annat', '0 3 * * *', 'select 1')",
+   "SHUT.one_scheduled_job"],
 
   ["radera -- no company can be deleted",
    "create function public.delete_my_company() returns void language plpgsql security definer as " +
@@ -1965,6 +1965,87 @@ const CONTROLS = [
   ["tenancy -- a day names only its own company's people",
    "alter table public.project_day drop constraint project_day_ansvarig_tenant;",
    "TENANT.a_day_names_only_its_own_people"],
+
+  ["late -- a placement spends the marks",
+   perturb("where w.id = v_worker and w.late_marks > 0", "where false"),
+   "TIER.a_placement_spends_the_marks"],
+
+  ["late -- a spent mark no longer counts",
+   perturb("where s.worker_id = w.id), 0), 0)", "where false), 0), 0)"),
+   "TIER.a_late_mark_is_not_for_ever"],
+
+  ["retain -- only the operator ends a company",
+   perturbIn("public.set_company_end(uuid,date)", "if not app.is_super_admin() then", "if false then"),
+   "RETAIN.only_the_operator_ends_a_company"],
+
+  ["retain -- only the operator reads the log",
+   perturbIn("public.retention_status()", "having app.is_super_admin()", "having true"),
+   "RETAIN.the_log_is_the_operators"],
+
+  ["retain -- an end date is not in the past",
+   perturbIn("public.set_company_end(uuid,date)", "if p_last_day < app.stockholm_today() then", "if false then"),
+   "RETAIN.an_end_date_is_not_in_the_past"],
+
+  ["retain -- the operator company has no end date",
+   perturbIn("public.set_company_end(uuid,date)", "and account_type <> 'owner'", ""),
+   "RETAIN.the_operator_company_has_no_end"],
+
+  ["retain -- an objection to the statistics is honoured",
+   perturbIn("app.is_counted()", "not a.no_analytics", "true"),
+   "RETAIN.an_objection_is_honoured"],
+
+  ["retain -- a personnummer has one shape",
+   "alter table public.worker drop constraint worker_personnummer_shape;",
+   "RETAIN.a_personnummer_has_one_shape"],
+
+  ["retain -- the statistics are deleted",
+   perturbIn("app.retention_run(timestamptz)", "delete from public.analytics_event where received_at", "delete from public.analytics_event where false and received_at"),
+   "RETAIN.statistics_go_after_twelve_months"],
+
+  ["retain -- the pay details are deleted",
+   perturbIn("app.retention_run(timestamptz)", "delete from public.profile p using public.account a\n     where", "delete from public.profile p using public.account a\n     where false and"),
+   "RETAIN.pay_details_go_after_twelve_months"],
+
+  ["retain -- the pay details are not deleted early",
+   perturbIn("app.retention_run(timestamptz)", "where a.id = w.account_id and a.deleted_at < p_now - interval '12 months'", "where a.id = w.account_id and a.deleted_at < p_now"),
+   "RETAIN.pay_details_wait_twelve_months"],
+
+  ["retain -- the addresses are deleted",
+   perturbIn("app.retention_run(timestamptz)", "interval '1 day'", "interval '1 year'"),
+   "RETAIN.pin_addresses_go_after_a_day"],
+
+  ["retain -- work is counted from the end of its year",
+   perturbIn("app.retention_run(timestamptz)", "- coalesce(s.work_years, 7), 1, 1)", "- coalesce(s.work_years, 7) + 1, 1, 1)"),
+   "RETAIN.work_goes_after_the_seventh_year"],
+
+  ["retain -- a company that has not ended is not erased",
+   perturbIn("app.erase_company(uuid,timestamptz)", "and app.company_erased_at(tn.account_type, tn.expires_at, tn.closed_at) <= p_now", ""),
+   "RETAIN.a_live_company_is_not_erased"],
+
+  ["retain -- a company is not erased early",
+   perturbIn("app.company_erased_at(public.tenant_account_type,timestamptz,timestamptz)", "'89 days'", "'80 days'"),
+   "RETAIN.eighty_eight_days_is_too_early"],
+
+  ["retain -- a company is erased in time",
+   perturbIn("app.company_erased_at(public.tenant_account_type,timestamptz,timestamptz)", "'89 days'", "'91 days'"),
+   "RETAIN.an_ended_company_goes_within_ninety_days"],
+
+  ["retain -- the operator company is never due",
+   perturbIn("app.company_erased_at(public.tenant_account_type,timestamptz,timestamptz)", "p_type <> 'owner'", "true"),
+   "RETAIN.the_operator_is_never_due"],
+
+  ["retain -- only its own files are listed",
+   perturbIn("app.erase_company(uuid,timestamptz)", "in (select p::text from unnest(v_people) p)", "is not null"),
+   "RETAIN.its_files_are_listed"],
+
+  ["retain -- a condemned file cannot be read",
+   "drop policy condemned_select on storage.objects; create policy condemned_select on storage.objects for select to anon using (app.file_is_condemned(bucket_id, name));",
+   "RETAIN.a_condemned_file_cannot_be_read"],
+
+  ["retain -- only condemned files can be deleted",
+   "drop policy condemned_delete on storage.objects; create policy condemned_delete on storage.objects for delete to anon using (true); " +
+   "drop policy condemned_select on storage.objects; create policy condemned_select on storage.objects for select to anon using (storage.operation() = 'storage.object.delete');",
+   "RETAIN.only_condemned_files_go"],
 ];
 
 const client = new pg.Client({

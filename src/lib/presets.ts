@@ -29,25 +29,29 @@ export type CompanySettings = {
   workerOptions: WorkerOptions;
   /** One of workerOptions, or null when nobody has chosen one. */
   defaultWorkers: number | null;
+  /** Whole years recorded work is kept after the year it was done; then app.retention_run() deletes it. */
+  workYears: number;
 };
 
 export const DEFAULT_SETTINGS: CompanySettings = {
   presets: [...DEFAULT_PRESETS],
   workerOptions: [...DEFAULT_WORKER_OPTIONS],
   defaultWorkers: null,
+  workYears: 7,
 };
 
 /** The caller's company's row, or the defaults when there is none or it cannot be read. */
 export async function loadCompanySettings(): Promise<CompanySettings> {
   const { data } = await getSupabase()
     .from("bolag_settings")
-    .select("preset_1, preset_2, preset_3, workers_1, workers_2, workers_3, workers_4, workers_5, default_workers")
+    .select("preset_1, preset_2, preset_3, workers_1, workers_2, workers_3, workers_4, workers_5, default_workers, work_years")
     .maybeSingle();
   if (!data) return { ...DEFAULT_SETTINGS, presets: [...DEFAULT_PRESETS], workerOptions: [...DEFAULT_WORKER_OPTIONS] };
   return {
     presets: [data.preset_1, data.preset_2, data.preset_3],
     workerOptions: [data.workers_1, data.workers_2, data.workers_3, data.workers_4, data.workers_5],
     defaultWorkers: data.default_workers,
+    workYears: data.work_years,
   };
 }
 
@@ -60,6 +64,7 @@ async function write(fields: {
   preset_1?: number; preset_2?: number; preset_3?: number;
   workers_1?: number; workers_2?: number; workers_3?: number; workers_4?: number; workers_5?: number;
   default_workers?: number | null;
+  work_years?: number;
 }): Promise<string | null> {
   const { error } = await getSupabase()
     .from("bolag_settings")
@@ -77,4 +82,9 @@ export function saveWorkerSettings(options: WorkerOptions, defaultWorkers: numbe
     workers_1: options[0], workers_2: options[1], workers_3: options[2],
     workers_4: options[3], workers_5: options[4], default_workers: defaultWorkers,
   });
+}
+
+export const WORK_YEARS = [7, 8, 9, 10] as const;
+export function saveWorkYears(years: number): Promise<string | null> {
+  return write({ work_years: years });
 }

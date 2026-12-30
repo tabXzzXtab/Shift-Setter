@@ -3,6 +3,10 @@ import type { TourSignal } from "./signal";
 import { getSupabase } from "@/lib/supabase/client";
 import { pendingDays } from "@/lib/pending-days";
 import { addDays, stockholmToday } from "@/lib/dates";
+import { GEOFENCE_ENABLED } from "@/lib/geo";
+
+/** Said only while the check is on: the tour must not promise a limit nothing holds. */
+const FENCE_NOTE = GEOFENCE_ENABLED ? " Det går när du är inom 4 km från arbetsplatsen." : "";
 
 /**
  * The first-launch tour, one sequence per role, as data.
@@ -338,9 +342,9 @@ const ARBETARE: Step[] = [
     // eight seconds MISSING_AFTER_MS waits for a button that never comes.
     requires: "has-shift-to-stamp",
     otherwise:
-      "När du har ett pass idag visas Stämpla In högst upp på startsidan. Tryck på den när du är på plats. Det går när du är inom 4 km från arbetsplatsen.",
+      "När du har ett pass idag visas Stämpla In högst upp på startsidan. Tryck på den när du är på plats." + FENCE_NOTE,
     missing:
-      "När du har ett pass idag visas Stämpla In högst upp på startsidan. Tryck på den när du är på plats. Det går när du är inom 4 km från arbetsplatsen.",
+      "När du har ett pass idag visas Stämpla In högst upp på startsidan. Tryck på den när du är på plats." + FENCE_NOTE,
   },
 ];
 

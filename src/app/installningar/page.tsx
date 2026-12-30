@@ -9,10 +9,11 @@ import {
 } from "@/components/soft";
 import {
   DEFAULT_PRESETS, DEFAULT_WORKER_OPTIONS, loadCompanySettings, MAX_WORKERS,
-  saveBreakPresets, saveWorkerSettings, type Presets, type WorkerOptions,
+  saveBreakPresets, saveWorkerSettings, saveWorkYears, WORK_YEARS, type Presets, type WorkerOptions,
 } from "@/lib/presets";
 import { tapLight } from "@/lib/haptics";
 import { useTourReplay } from "@/components/tour/tour-provider";
+import { PolicyLink } from "@/components/policy-link";
 
 /**
  * Inställningar — the company's settings hub.
@@ -21,7 +22,8 @@ import { useTourReplay } from "@/components/tour/tour-provider";
  *   1. Lunch & Rast — the three break-duration presets shown on shift creation.
  *   2. Antal arbetare — the five counts Skiftfabrik offers, and which is pre-selected.
  *   3. Företaget — link to the company's document details (address etc.).
- *   4. Guide — replay the first-launch tour.
+ *   4. Sparade uppgifter — how many years recorded work is kept.
+ *   5. Guide — replay the first-launch tour.
  *
  * 1 and 2 are one row per company in public.bolag_settings, read by everyone
  * in it and written only by its admin (RLS). They used to be localStorage, so
@@ -67,6 +69,8 @@ function Installningar() {
   const [workerOptions, setWorkerOptions] = useState<WorkerOptions>([...DEFAULT_WORKER_OPTIONS]);
   const [optionInputs, setOptionInputs] = useState<string[]>(DEFAULT_WORKER_OPTIONS.map(String));
   const [optionError, setOptionError] = useState<string | null>(null);
+  const [workYears, setWorkYears] = useState(7);
+  const [yearsError, setYearsError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -78,6 +82,7 @@ function Installningar() {
       setWorkerOptions(s.workerOptions);
       setOptionInputs(s.workerOptions.map(String));
       setDefaultWorkers(s.defaultWorkers);
+      setWorkYears(s.workYears);
       setLoaded(true);
     })();
     return () => { live = false; };
@@ -150,6 +155,18 @@ function Installningar() {
     setBusy(false);
     if (err) { setDefaultWorkers(before); setOptionError(err); return; }
     setSaved(`Standard antal arbetare: ${n} st.`);
+  }
+
+  async function chooseYears(n: number) {
+    const before = workYears;
+    tapLight();
+    setWorkYears(n);
+    setYearsError(null);
+    setBusy(true);
+    const err = await saveWorkYears(n);
+    setBusy(false);
+    if (err) { setWorkYears(before); setYearsError(err); return; }
+    setSaved(`Arbete sparas i ${n} år.`);
   }
 
   return (
@@ -317,6 +334,40 @@ function Installningar() {
         </div>
       </div>
 
+      {/* ---- Sparade uppgifter ---- */}
+      <div className="px-4 pb-[14px]">
+        <SectionLabel>Sparade uppgifter</SectionLabel>
+        <Card radius={16} pad="p-[18px]">
+          <p className="mb-[16px] text-[14px] font-medium" style={{ color: C.text2 }}>
+            Pass, timmar och arbetsdagböcker sparas så här länge efter årets slut och raderas
+            sedan automatiskt. Bokföringslagen kräver 7 år. Välj 8 om ni har brutet räkenskapsår.
+          </p>
+          {yearsError && <div className="mb-[14px]"><SoftNotice tone="stop">{yearsError}</SoftNotice></div>}
+          <div className="flex gap-[8px]" role="group" aria-label="Antal år arbetet sparas">
+            {WORK_YEARS.map((n) => {
+              const active = loaded && workYears === n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={busy || !loaded}
+                  onClick={() => void chooseYears(n)}
+                  className="flex-1 rounded-full py-[10px] text-[15px] font-bold transition-colors disabled:opacity-40"
+                  style={{
+                    background: active ? C.accent : C.panel2,
+                    color: active ? C.onAccent : C.ink,
+                    border: `1px solid ${active ? C.accent : C.border}`,
+                  }}
+                >
+                  {n} år
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+
       {/* ---- 3. Guide ---- */}
       {replay && (
         <div className="px-4 pb-[14px]">
@@ -339,6 +390,7 @@ function Installningar() {
           </div>
         </div>
       )}
+      <PolicyLink />
     </SoftScreen>
   );
 }

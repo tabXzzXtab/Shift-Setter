@@ -176,7 +176,7 @@ const GEOCODE_FAILURE_BLOCKS = false;
  * then run `npm run walkthrough:geofence`, which switches back to driving all
  * three refusal paths on its own.
  */
-const GEOFENCE_ENABLED = false;
+export const GEOFENCE_ENABLED = false;
 
 export async function stampGate(address: string | null): Promise<GateResult> {
   if (!GEOFENCE_ENABLED) return { ok: true };

@@ -26,8 +26,6 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>UrKoll använder din position när du stämplar in, för att se att du är på arbetsplatsen.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>UrKoll använder kameran när du tar en profilbild eller fotograferar företagets logotyp.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

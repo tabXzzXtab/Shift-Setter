@@ -119,7 +119,7 @@ export function RaderaMittKonto() {
       <Card radius={16} pad="p-[18px]">
         <p className="text-[15px] font-medium" style={{ color: C.text2, textWrap: "pretty" }}>
           {alone
-            ? "Du är den enda aktiva i företaget. När ditt konto raderas stängs företaget. Allt arbete finns kvar."
+            ? "Du är den enda aktiva i företaget. När ditt konto raderas stängs företaget, och allt i det raderas inom 90 dagar."
             : last
             ? "Du är företagets enda administratör. Innan ditt konto raderas väljer du vem som tar över."
             : "Din inloggning och dina kontaktuppgifter tas bort direkt. Timmar och pass du har arbetat finns kvar hos företaget."}
@@ -145,8 +145,8 @@ export function RaderaMittKonto() {
                 {alone && (
                   <p>
                     Ingen annan aktiv person finns i {company}, så företaget stängs när ditt konto
-                    raderas. Inget arbete raderas, men ingen kan logga in. Bara UrKoll kan öppna
-                    företaget igen, och det går inte att registrera på nytt.
+                    raderas. Ingen kan logga in, och allt i företaget raderas inom 90 dagar. Bara
+                    UrKoll kan öppna det innan dess.
                   </p>
                 )}
                 {last && <p>Personen blir administratör för {company} när ditt konto raderas.</p>}
@@ -183,8 +183,8 @@ export function RaderaMittKonto() {
                   och pass du har arbetat, med ditt namn, som underlag för lön och bokföring. Har du
                   arbetat finns också personnummer, bankuppgifter och uppgifter om eget företag kvar
                   {alone
-                    ? " i det stängda företaget. Kontakta UrKoll när de ska tas bort."
-                    : " tills administratören har markerat lönen som utbetald."}
+                    ? " i det stängda företaget. Allt raderas inom 90 dagar."
+                    : " tills administratören har markerat lönen som utbetald, dock högst i 12 månader."}
                 </p>
               </>
             )}

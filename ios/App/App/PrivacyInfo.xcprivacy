@@ -15,14 +15,14 @@
   haptics, local-notifications, push-notifications, share, splash-screen,
   status-bar) calls one.
 
-  LOCATION IS NOT LISTED. The phone reads its position at Stämpla In only to
-  compare it with the site's address on the device; the coordinates are never
-  sent or stored, so they are not collected. Info.plist still carries the
-  permission text, because the app still asks.
+  LOCATION IS NOT LISTED, and Info.plist asks for no location permission: the
+  distance check at Stämpla In is switched off (GEOFENCE_ENABLED in
+  src/lib/geo.ts) and nothing else reads a position. Switching it on needs the
+  permission text back, and the privacy policy changed first.
 
   COLLECTED DATA, all linked to the person's account and used only to run the
   app (scheduling, time reporting, payroll details), except the analytics
-  events, which carry no account id and exist only to improve the screens.
+  events, which exist only to improve the screens.
 -->
 <plist version="1.0">
 <dict>
@@ -111,7 +111,7 @@
 		<!-- Bankuppgifter för lön: clearing, kontonummer, bankgiro -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
-			<string>NSPrivacyCollectedDataTypeOtherFinancialInfo</string>
+			<string>NSPrivacyCollectedDataTypePaymentInfo</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
@@ -134,7 +134,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- Närmast anhörig och företagsuppgifter (org.nr, F-skatt, moms) -->
+		<!-- Personnummer, närmast anhörig, företagsuppgifter (org.nr, F-skatt, moms) och inloggningens IP-adress -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
@@ -147,12 +147,38 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- Skärmtid och tryck (analytics_event): no account id -->
+		<!-- Kontots id -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<!-- Telefonens kod för notiser -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<!-- Skärmtid och tryck (analytics_event): role and company, no account id. Linked, because a role held by one person points at them -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeProductInteraction</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>

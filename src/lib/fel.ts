@@ -105,6 +105,10 @@ const TABLE: [string, string][] = [
   ["nobody else is left, so the company would be shut", "Du är den enda aktiva i företaget nu. Läs igen: företaget stängs när ditt konto raderas."],
   ["the company is shut; the operator", "Företaget är stängt. Kontakta UrKoll för att öppna det igen."],
   ["the end date of that company has passed", "Företagets slutdatum har passerat. Datumet måste ändras innan företaget kan öppnas."],
+  ["only the operator sets when a company ends", "Bara UrKoll kan ändra slutdatumet."],
+  ["the last day has already passed", "Välj idag eller en senare dag."],
+  ["that company has no end date to set", "Det här företaget kan inte ha ett slutdatum."],
+  ["worker_personnummer_shape", "Personnumret stämmer inte. Skriv det som ÅÅÅÅMMDD-XXXX."],
   ["that company is not shut", "Företaget är redan öppet. Ladda om sidan."],
   ["a new admin needs a name", "Fyll i namn, e-post och ett lösenord på minst åtta tecken."],
   ["the picture must be deleted before the account", "Profilbilden kunde inte tas bort, så kontot är kvar. Försök igen."],
@@ -345,11 +349,11 @@ const TABLE: [string, string][] = [
  * followable from the other end.
  */
 export const UTGANGEN =
-  "Din provperiod har gått ut. Kontakta oss för att fortsätta använda UrKoll.";
+  "Din provperiod har gått ut. Kontakta oss för att fortsätta använda UrKoll. Annars raderas företagets uppgifter inom 90 dagar.";
 
 /** Said when the company's last admin deleted their account. */
 export const STANGT =
-  "Företaget har ingen administratör längre. Allt arbete finns kvar. Kontakta UrKoll för att öppna företaget igen.";
+  "Företaget har ingen administratör längre. Kontakta UrKoll för att öppna det igen. Annars raderas allt inom 90 dagar efter stängningen.";
 
 export function fel(error: unknown, fallback: string): string {
   const raw = textOf(error as Felkalla).trim();

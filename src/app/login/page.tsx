@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/supabase/auth";
 import {
   C, Card, PasswordInput, PrimaryButton, SHADOW, SoftField, SoftInput, SoftNotice,
 } from "@/components/soft";
+import { PolicyLink } from "@/components/policy-link";
 
 /**
  * The way in, in the handoff's language.
@@ -166,7 +167,7 @@ export default function LoginPage() {
           </Link>
         </div>
       </form>
-
+      <PolicyLink />
     </main>
   );
 }
@@ -244,6 +245,7 @@ function Welcome({ onLogin }: { onLogin: () => void }) {
         <p className="px-4 pt-[18px] text-[15px] font-medium leading-[1.4]">
           Inget konto? Din arbetsgivare skapar det åt dig.
         </p>
+        <PolicyLink color={C.ink} />
       </div>
     </main>
   );

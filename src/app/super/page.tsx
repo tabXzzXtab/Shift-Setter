@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { svDate } from "@/lib/dates";
+import { stockholmToday, svDate } from "@/lib/dates";
+import { DateField } from "@/components/date-field";
 import { useRouter } from "next/navigation";
 import { AuthGate } from "@/components/auth-gate";
 import {
@@ -23,6 +24,13 @@ type Tenant = {
   expires_at: string | null;
   closed_at: string | null;
 };
+
+/** As app.company_erased_at(): the night the company and everything in it is deleted. */
+const DAY = 86_400_000;
+function erasedAt(t: Tenant): string | null {
+  const ends = [t.expires_at, t.closed_at].filter((d) => d !== null).map((d) => Date.parse(d));
+  return t.account_type === "owner" || !ends.length ? null : new Date(Math.min(...ends) + 89 * DAY).toISOString();
+}
 
 const TYPE_WORD: Record<Tenant["account_type"], string> = {
   owner: "Operatör",
@@ -82,6 +90,9 @@ function SuperScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<Tenant | null>(null);
+  const [ending, setEnding] = useState<Tenant | null>(null);
+  /** The nightly deletion has stopped, or failed on something. */
+  const [night, setNight] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   // super_admin is not on account_directory, so it is read from the row the
@@ -110,6 +121,13 @@ function SuperScreen() {
       if (!live) return;
       if (error) { setError(fel(error, "Kunde inte läsa företagen. Ladda om sidan.")); setTenants([]); return; }
       setTenants((data ?? []) as Tenant[]);
+
+      const { data: s } = await getSupabase().rpc("retention_status");
+      const row = s?.[0];
+      if (!live || !row) return;
+      if (row.last_error) setNight(`Nattens radering misslyckades: ${row.last_error}`);
+      else if (row.last_run && Date.now() - Date.parse(row.last_run) > 2 * DAY)
+        setNight(`Den automatiska raderingen har inte körts sedan ${svDate(row.last_run)}.`);
     })();
     return () => { live = false; };
   }, [isSuper, tick]);
@@ -160,6 +178,8 @@ function SuperScreen() {
     >
       {error && <div className="px-4 pt-[10px]"><SoftNotice tone="stop">{error}</SoftNotice></div>}
 
+      {night && <div className="px-4 pt-[10px]"><SoftNotice tone="stop">{night}</SoftNotice></div>}
+
       <div className="px-4 pt-[14px]">
         <SecondaryButton href="/super/analytics">Analys</SecondaryButton>
       </div>
@@ -208,6 +228,21 @@ function SuperScreen() {
                     Går ut {svDate(t.expires_at)}
                   </div>
                 )}
+                {erasedAt(t) && (
+                  <div data-raderas={t.name} className="pt-[2px] text-[13px] font-semibold" style={{ color: C.stopInk }}>
+                    Allt i företaget raderas {svDate(erasedAt(t)!)}
+                  </div>
+                )}
+                {t.account_type !== "owner" && (
+                  <button
+                    type="button"
+                    onClick={() => setEnding(t)}
+                    className="flex min-h-[44px] items-center text-[15px] font-bold"
+                    style={{ color: C.accentInk }}
+                  >
+                    {t.expires_at ? "Ändra slutdatum" : "Sätt slutdatum"}
+                  </button>
+                )}
 
                 <div className="flex items-center gap-[10px] pt-[12px]">
                   <div className="min-w-0 flex-1">
@@ -249,7 +284,48 @@ function SuperScreen() {
           onDone={() => { setOpening(null); setTick((n) => n + 1); }}
         />
       )}
+      {ending && (
+        <Slutdatum
+          tenant={ending}
+          onClose={() => setEnding(null)}
+          onDone={() => { setEnding(null); setTick((n) => n + 1); }}
+        />
+      )}
     </SoftScreen>
+  );
+}
+
+/** The agreement's last day. What follows from it is said before it is pressed. */
+function Slutdatum({ tenant, onClose, onDone }: { tenant: Tenant; onClose: () => void; onDone: () => void }) {
+  const [day, setDay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= stockholmToday();
+
+  async function save() {
+    setBusy(true); setError(null);
+    const { error: err } = await getSupabase().rpc("set_company_end", { p_tenant: tenant.id, p_last_day: day });
+    setBusy(false);
+    if (err) setError(fel(err, "Slutdatumet kunde inte sparas. Försök igen."));
+    else onDone();
+  }
+
+  return (
+    <SoftDialog label="Slutdatum" onDismiss={busy ? undefined : onClose}>
+      <div className="text-[20px] font-bold" style={{ letterSpacing: "-.4px" }}>När slutar {tenant.name}?</div>
+      <p className="mt-2 pb-4 text-[15px] font-medium" style={{ color: C.text2 }}>
+        Företaget stängs efter den sista dagen. Alla konton, pass och timmar raderas automatiskt
+        inom 90 dagar och går inte att få tillbaka.
+      </p>
+      <DateField label="Sista dag" value={day} onChange={setDay} />
+      {error && <div className="pt-3"><SoftNotice tone="stop">{error}</SoftNotice></div>}
+      <div className="mt-5 flex flex-col gap-[10px]">
+        <PrimaryButton onClick={() => void save()} disabled={busy || !valid}>
+          {busy ? "Sparar…" : "Spara slutdatum"}
+        </PrimaryButton>
+        <SecondaryButton onClick={onClose} disabled={busy}>Avbryt</SecondaryButton>
+      </div>
+    </SoftDialog>
   );
 }
 

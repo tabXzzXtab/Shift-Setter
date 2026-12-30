@@ -1637,6 +1637,31 @@ select pg_temp.ok(
   'TIER.lateness_demotes',
   'three lateness marks cost w1 a slot they would otherwise have won on shift count');
 
+-- The mark costs the NEXT automatic placement and is then spent (owner,
+-- 2026-12-30). The same week two days later: w1 is alone in having marked it,
+-- so they are placed with their three marks, and that pays for them.
+savepoint late_is_spent;
+insert into public.forval (worker_id, work_date, can_work)
+select w.id, app.week_start(app.stockholm_today() + 160) + d, true
+from public.worker w join fx on fx.v = w.account_id, (values (4, 'w1'), (5, 'w1'), (5, 'w2')) v(d, k) where fx.k = v.k;
+insert into public.pass (id, project_id, work_date, start_time, end_time, planned_hours, headcount, created_by)
+select v.id::uuid, 'aaaaaaaa-0000-0000-0000-00000000000a'::uuid,
+       app.week_start(app.stockholm_today() + 160) + v.d, '07:00'::time, '16:00'::time, 8.00, 1::smallint,
+       (select v from fx where k = 'leaderA')
+from (values ('eeee1a7e-0000-0000-0000-000000000004', 4), ('eeee1a7e-0000-0000-0000-000000000005', 5)) v(id, d);
+select app.fill_pass('eeee1a7e-0000-0000-0000-000000000004');
+select pg_temp.ok(
+  (select w.late_marks = 3 and s.marks = 3 from public.worker w join fx on fx.v = w.account_id
+     join app.late_spent s on s.worker_id = w.id where fx.k = 'w1'),
+  'TIER.a_placement_spends_the_marks', 'the count of what happened stays; what is owed for it is zero');
+select app.fill_pass('eeee1a7e-0000-0000-0000-000000000005');
+select pg_temp.ok(
+  (select count(*) from public.tilldelning t join public.worker w on w.id = t.worker_id join fx on fx.v = w.account_id
+   where t.pass_id = 'eeee1a7e-0000-0000-0000-000000000005' and fx.k = 'w1') = 1,
+  'TIER.a_late_mark_is_not_for_ever', 'w1 has fewer shifts than w2 that week, and the old marks no longer count');
+reset role;
+rollback to savepoint late_is_spent;
+
 -- ---- Tier 3: Acceptera Pass ------------------------------------------------
 -- Nobody pre-picks D3 except w1, who marks it cant-work.
 insert into public.forval (worker_id, work_date, can_work)
@@ -6810,11 +6835,12 @@ select pg_temp.ok((select past_rows > 0 and hours > 0 from shut_before),
 
 -- ---- nothing left of what was wrong ----------------------------------------
 select pg_temp.ok(
-  not exists (select 1 from pg_extension where extname = 'pg_cron'),
-  'SHUT.no_scheduled_job', 'nothing deletes an account on a timer');
+  (select array_agg(j.command) = array['select app.retention_run()'] from cron.job j),
+  'SHUT.one_scheduled_job', 'the night''s retention run and nothing else runs on a timer (owner, 2026-12-30)');
 select pg_temp.ok(
   not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-              where n.nspname in ('public', 'app') and p.prosrc ~* 'delete\s+from\s+(only\s+)?public\.tenant\M')
+              where n.nspname in ('public', 'app') and p.prosrc ~* 'delete\s+from\s+(only\s+)?public\.tenant\M'
+                and (p.oid <> 'app.erase_company(uuid,timestamptz)'::regprocedure or has_function_privilege('authenticated', p.oid, 'execute')))
   and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'tenant' and cmd in ('ALL', 'DELETE')),
   'SHUT.no_company_can_be_deleted', 'no function and no policy deletes a tenancy');
 
@@ -7343,5 +7369,170 @@ select pg_temp.ok(
          and u.encrypted_password = extensions.crypt('langtlosen', u.encrypted_password)
        from auth.users u join public.account a on a.id = u.id where u.email = 'solony@suite.test'),
   'SOLO.reopening_puts_an_admin_in', 'open again, with somebody in charge of it, in the company it was');
+
+-- ============================================================================
+-- What the privacy policy promises is deleted (20261230120000)
+-- ============================================================================
+reset role;
+set constraints all immediate;
+
+-- ---- the operator's date ----------------------------------------------------
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'admin'));
+select pg_temp.rejects($$
+  select public.set_company_end('2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', app.stockholm_today() + 10)
+$$, 'RETAIN.only_the_operator_ends_a_company');
+select pg_temp.ok(not exists (select 1 from public.retention_status()),
+  'RETAIN.the_log_is_the_operators', 'a client admin gets no row');
+select pg_temp.act_as('5050aaaa-0000-0000-0000-00000000000e');
+select pg_temp.rejects($$
+  select public.set_company_end('2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', app.stockholm_today() - 1)
+$$, 'RETAIN.an_end_date_is_not_in_the_past');
+select pg_temp.rejects($$
+  select public.set_company_end('5050bbbb-0000-0000-0000-000000000000', app.stockholm_today() + 10)
+$$, 'RETAIN.the_operator_company_has_no_end');
+savepoint ended;
+select public.set_company_end('2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', app.stockholm_today());
+reset role;
+select pg_temp.ok(
+  (select tn.expires_at > now() and (tn.expires_at at time zone 'Europe/Stockholm') = (app.stockholm_today() + 1)::timestamp
+   from public.tenant tn where tn.id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164'),
+  'RETAIN.the_last_day_is_a_whole_day', 'open until midnight in Stockholm, then shut');
+rollback to savepoint ended;
+reset role;
+
+-- ---- statistics -------------------------------------------------------------
+savepoint objects;
+insert into public.analytics_event (tenant_id, role, kind, screen, visit_id, client_at, received_at)
+select '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', 'arbetare', 'screen_enter', '/retain-' || v.k, gen_random_uuid(), now(), v.at
+from (values ('gammal', now() - interval '12 months 1 day'), ('ny', now() - interval '12 months' + interval '1 day')) v(k, at);
+
+set local role authenticated;
+select pg_temp.act_as((select v from fx where k = 'w2'));
+select pg_temp.accepts($$
+  insert into public.analytics_event (role, kind, screen, visit_id, client_at)
+  values ('arbetare', 'screen_enter', '/', gen_random_uuid(), now())
+$$, 'RETAIN.statistics_are_counted_until_somebody_objects');
+reset role;
+update public.account set no_analytics = true where id = (select v from fx where k = 'w2');
+set local role authenticated;
+select pg_temp.rejects($$
+  insert into public.analytics_event (role, kind, screen, visit_id, client_at)
+  values ('arbetare', 'screen_enter', '/', gen_random_uuid(), now())
+$$, 'RETAIN.an_objection_is_honoured');
+-- RLS filters a worker's own write to nothing rather than raising.
+update public.account set no_analytics = false where id = (select v from fx where k = 'w2');
+reset role;
+select pg_temp.ok((select no_analytics from public.account where id = (select v from fx where k = 'w2')),
+  'RETAIN.the_flag_is_not_the_workers', 'a worker cannot write their account row');
+
+-- ---- pay details, and the addresses of wrong PIN attempts --------------------
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at,
+                        raw_app_meta_data, raw_user_meta_data)
+select '00000000-0000-0000-0000-000000000000', v.id::uuid, 'authenticated', 'authenticated', v.k || '@retain.test', '',
+       now(), now(), now(), '{}'::jsonb, '{}'::jsonb
+from (values ('5050aaaa-0000-0000-0000-0000000000a1', 'lange'), ('5050aaaa-0000-0000-0000-0000000000a2', 'nyss')) v(id, k);
+insert into public.account (id, role, active, tenant_id, deleted_at)
+values ('5050aaaa-0000-0000-0000-0000000000a1', 'arbetare', false, '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', now() - interval '12 months 1 day'),
+       ('5050aaaa-0000-0000-0000-0000000000a2', 'arbetare', false, '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', now() - interval '11 months');
+insert into public.worker (account_id, name, personnummer, bank_number, deleted_at)
+select a.id, 'Borta', '19900101-0000', '123', a.deleted_at from public.account a
+where a.id in ('5050aaaa-0000-0000-0000-0000000000a1', '5050aaaa-0000-0000-0000-0000000000a2');
+insert into public.profile (account_id, kontonummer)
+values ('5050aaaa-0000-0000-0000-0000000000a1', '123'), ('5050aaaa-0000-0000-0000-0000000000a2', '123');
+insert into app.rate_limit (ip, window_start, attempts)
+values ('suite-old', now() - interval '25 hours', 1), ('suite-new', now(), 1);
+select pg_temp.rejects($$
+  update public.worker set personnummer = '1990' where account_id = '5050aaaa-0000-0000-0000-0000000000a2'
+$$, 'RETAIN.a_personnummer_has_one_shape');
+
+-- ---- recorded work, on both sides of the line --------------------------------
+insert into public.pass (id, project_id, work_date, start_time, end_time, planned_hours, headcount, created_by)
+select v.id::uuid, 'aaaaaaaa-0000-0000-0000-00000000000a'::uuid,
+       make_date(extract(year from app.stockholm_today())::integer - v.y, v.m, v.d), '07:00'::time, '16:00'::time, 8.00, 1::smallint,
+       (select v from fx where k = 'leaderA')
+from (values ('eeee0ed0-0000-0000-0000-000000000001', 8, 12, 31), ('eeee0ed0-0000-0000-0000-000000000002', 7, 1, 1)) v(id, y, m, d);
+
+select app.retention_run();
+select pg_temp.ok(not exists (select 1 from app.retention_log l where l.error is not null and l.what <> 'filer'),
+  'RETAIN.the_night_runs_clean', (select string_agg(l.what || ': ' || l.error, '; ') from app.retention_log l where l.error is not null));
+select pg_temp.ok(
+  (select array_agg(e.screen) = array['/retain-ny'] from public.analytics_event e where e.screen like '/retain-%'),
+  'RETAIN.statistics_go_after_twelve_months', 'the old row is gone and the newer one is not');
+select pg_temp.ok(
+  (select w.personnummer is null and w.bank_number is null and w.name = 'Borta' from public.worker w where w.account_id = '5050aaaa-0000-0000-0000-0000000000a1')
+  and not exists (select 1 from public.profile p where p.account_id = '5050aaaa-0000-0000-0000-0000000000a1'),
+  'RETAIN.pay_details_go_after_twelve_months', 'the name stays on the work; what pay needed does not');
+select pg_temp.ok(
+  (select w.personnummer = '19900101-0000' and w.bank_number = '123' from public.worker w where w.account_id = '5050aaaa-0000-0000-0000-0000000000a2')
+  and exists (select 1 from public.profile p where p.account_id = '5050aaaa-0000-0000-0000-0000000000a2'),
+  'RETAIN.pay_details_wait_twelve_months', 'eleven months is not twelve');
+select pg_temp.ok(
+  not exists (select 1 from app.rate_limit where ip = 'suite-old') and exists (select 1 from app.rate_limit where ip = 'suite-new'),
+  'RETAIN.pin_addresses_go_after_a_day', 'an address is kept only while it limits anything');
+select pg_temp.ok(
+  not exists (select 1 from public.pass where id = 'eeee0ed0-0000-0000-0000-000000000001')
+  and exists (select 1 from public.pass where id = 'eeee0ed0-0000-0000-0000-000000000002'),
+  'RETAIN.work_goes_after_the_seventh_year', '31 December eight years back goes, 1 January after it stays');
+rollback to savepoint objects;
+
+-- A confirmed day, with everything on it, goes when its time comes.
+savepoint work;
+select set_config('suite.days', (select count(*)::text from public.project_day
+  where tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164' and confirmed_at is not null and work_date < app.stockholm_today()), true);
+select app.forget_work('2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', app.stockholm_today());
+select pg_temp.ok(
+  current_setting('suite.days')::integer > 0
+  and not exists (select 1 from public.tilldelning where tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164' and work_date < app.stockholm_today())
+  and not exists (select 1 from public.project_day where tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164' and work_date < app.stockholm_today())
+  and exists (select 1 from public.pass where tenant_id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164' and work_date >= app.stockholm_today()),
+  'RETAIN.confirmed_days_go_too', 'closed days before the line are gone, and nothing after it');
+select pg_temp.ok(not exists (select 1 from app.erasure), 'RETAIN.the_opening_is_shut_again', 'no guard stays open after the job');
+rollback to savepoint work;
+
+-- ---- a company ---------------------------------------------------------------
+savepoint company;
+select set_config('storage.allow_delete_query', 'true', true);
+insert into storage.objects (bucket_id, name) values ('branding', '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164/suite.png'),
+  ('avatars', (select v from fx where k = 'w2') || '/suite.webp'), ('avatars', '5050aaaa-0000-0000-0000-00000000000e/suite.webp');
+select pg_temp.rejects($$ select app.erase_company('2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164', now()) $$,
+  'RETAIN.a_live_company_is_not_erased');
+update public.tenant set expires_at = now() - interval '88 days' where id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164';
+select app.retention_run();
+select pg_temp.ok(exists (select 1 from public.tenant where id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164'),
+  'RETAIN.eighty_eight_days_is_too_early', 'a company that comes back before then has everything');
+update public.tenant set expires_at = now() - interval '89 days' where id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164';
+select pg_temp.ok(app.company_erased_at('owner', now() - interval '900 days', now() - interval '900 days') is null
+  and app.company_erased_at('sold', null, null) is null,
+  'RETAIN.the_operator_is_never_due', 'whatever dates it carries; and no dates is never either');
+-- The operator company would be due by the date alone.
+update public.tenant set expires_at = now() - interval '900 days' where id = '5050bbbb-0000-0000-0000-000000000000';
+select app.retention_run();
+select pg_temp.ok(
+  not exists (select 1 from public.tenant where id = '2f9a6d15-4c83-4e71-9a2b-5d07e3b8c164')
+  and not exists (select 1 from auth.users u join fx on fx.v = u.id where fx.k in ('admin', 'admin2', 'leaderB', 'w2', 'w3')),
+  'RETAIN.an_ended_company_goes_within_ninety_days',
+  (select string_agg(l.what || ': ' || l.error, '; ') from app.retention_log l where l.error is not null));
+select pg_temp.ok(
+  exists (select 1 from public.tenant where id = '5050bbbb-0000-0000-0000-000000000000')
+  and exists (select 1 from public.tenant where id = '5050aaaa-0000-0000-0000-000000000000')
+  and exists (select 1 from auth.users where id = '5050aaaa-0000-0000-0000-00000000000e'),
+  'RETAIN.nobody_else_goes', 'the operator company never, and a company that has not ended keeps its rows');
+select pg_temp.ok(
+  (select count(*) = 2 and bool_and(q.name not like '5050aaaa%') from app.storage_purge q where q.name like '%/suite.%'),
+  'RETAIN.its_files_are_listed', 'the logotype and the picture, and not the operator''s');
+
+-- A visitor can delete what is on the list, and cannot read it.
+set local role anon;
+select set_config('request.jwt.claims', '{}', true);
+select pg_temp.ok(not exists (select 1 from storage.objects),
+  'RETAIN.a_condemned_file_cannot_be_read', 'the public key opens nothing for reading');
+select set_config('storage.operation', 'storage.object.delete', true);
+delete from storage.objects where name like '%/suite.%';
+reset role;
+select pg_temp.ok(
+  (select array_agg(o.name) = array['5050aaaa-0000-0000-0000-00000000000e/suite.webp'] from storage.objects o where o.name like '%/suite.%'),
+  'RETAIN.only_condemned_files_go', 'the two on the list, and never one that is not');
+rollback to savepoint company;
 
 select pg_temp.ok(true, 'SUITE.complete', 'every assertion passed');

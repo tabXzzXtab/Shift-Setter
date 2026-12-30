@@ -12,6 +12,8 @@ import { useAccount, ROLE_LABEL, type Role } from "@/lib/account";
 import { removeAvatar, signAvatar, uploadAvatar } from "@/lib/avatar";
 import { fel } from "@/lib/fel";
 import { RaderaMittKonto } from "@/components/radera-konto";
+import { PolicyLink } from "@/components/policy-link";
+import { personnummer } from "@/lib/personnummer";
 
 /**
  * ETT konto, hela vägen -- identity, role, personal details and the face.
@@ -99,6 +101,12 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [form, setForm] = useState<Form | null>(null);
+  /** On the worker's row, not the profile's: only the person and an admin read it. */
+  const [pnr, setPnr] = useState("");
+  const [savedPnr, setSavedPnr] = useState("");
+  const [pnrError, setPnrError] = useState<string | null>(null);
+  /** The statistics switch, drawn for the operator alone; null for everybody else. */
+  const [counted, setCounted] = useState<boolean | null>(null);
   const [face, setFace] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +120,7 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
   const [roleError, setRoleError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const filePicker = useRef<HTMLInputElement>(null);
+  const pnrBox = useRef<HTMLDivElement>(null);
 
   const isAdmin = account?.role === "admin";
   const isSelf = Boolean(target && account && target === account.id);
@@ -123,16 +132,18 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
     let live = true;
     void (async () => {
       const sb = getSupabase();
-      const [{ data: k, error: kErr }, { data: p, error: pErr }] = await Promise.all([
+      const [{ data: k, error: kErr }, { data: p, error: pErr }, { data: w, error: wErr }, { data: me }] = await Promise.all([
         sb.from("account_directory")
           .select("id, name, email, role, active, avatar_path, worker_id")
           .eq("id", target).maybeSingle(),
         sb.from("profile").select("*").eq("account_id", target).maybeSingle(),
+        sb.from("worker").select("personnummer").eq("account_id", target).maybeSingle(),
+        sb.from("account").select("id, super_admin, no_analytics").in("id", [target, account?.id ?? target]),
       ]);
 
       if (!live) return;
-      if (kErr || pErr) {
-        setError(fel(kErr ?? pErr, "Kunde inte läsa kontot. Ladda om sidan."));
+      if (kErr || pErr || wErr) {
+        setError(fel(kErr ?? pErr ?? wErr, "Kunde inte läsa kontot. Ladda om sidan."));
         setForm(EMPTY);
         return;
       }
@@ -144,10 +155,14 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
       // A missing profile row is a blank form, not an error: a profile exists
       // the moment somebody first saves one.
       setForm(p ? ({ ...EMPTY, ...p } as Form) : EMPTY);
+      setPnr(w?.personnummer ?? "");
+      setSavedPnr(w?.personnummer ?? "");
+      const theirs = me?.find((a) => a.id === target);
+      setCounted(theirs && me?.find((a) => a.id === account?.id)?.super_admin ? !theirs.no_analytics : null);
       setFace(await signAvatar(konto?.avatar_path ?? null));
     })();
     return () => { live = false; };
-  }, [target, tick]);
+  }, [target, tick, account?.id]);
 
   /**
    * ONE Spara for both halves, because from here they are one screen.
@@ -160,7 +175,14 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
    */
   async function save() {
     if (!form || !target || !row) return;
-    setBusy(true); setError(null); setNote(null);
+    const nextPnr = pnr.trim() === "" ? null : personnummer(pnr);
+    if (pnr.trim() !== "" && !nextPnr) {
+      setPnrError("Personnumret stämmer inte. Skriv det som ÅÅÅÅMMDD-XXXX.");
+      // Spara is a screen further down than the field.
+      pnrBox.current?.scrollIntoView({ block: "center" });
+      return;
+    }
+    setBusy(true); setError(null); setNote(null); setPnrError(null);
     const sb = getSupabase();
 
     const identityChanged =
@@ -197,6 +219,17 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
       setError(fel(pErr, "Profilen kunde inte sparas. Försök igen, eller kontakta administratören."));
       setBusy(false);
       return;
+    }
+
+    if (row.worker_id && nextPnr !== (savedPnr || null)) {
+      const { error: wErr } = await sb.from("worker").update({ personnummer: nextPnr }).eq("account_id", target);
+      if (wErr) {
+        setError(fel(wErr, "Personnumret kunde inte sparas. Försök igen."));
+        setBusy(false);
+        return;
+      }
+      setPnr(nextPnr ?? "");
+      setSavedPnr(nextPnr ?? "");
     }
 
     setToast("Sparat.");
@@ -268,6 +301,15 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
     }
     setBusy(false);
     setTick((t) => t + 1);
+  }
+
+  async function count(on: boolean) {
+    if (!row) return;
+    setBusy(true); setError(null);
+    setCounted(on);
+    const { error } = await getSupabase().from("account").update({ no_analytics: !on }).eq("id", row.id);
+    if (error) { setCounted(!on); setError(fel(error, "Statistiken kunde inte ändras. Försök igen.")); }
+    setBusy(false);
   }
 
   const set = (k: TextKey, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -437,6 +479,18 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
           <Card>
             <CardTitle>{card.title}</CardTitle>
             <div className="flex flex-col gap-[14px]">
+              {card.title === "Utbetalning" && row.worker_id && (
+                <div ref={pnrBox}>
+                  <SoftField label="Personnummer (frivilligt)" help="Används av arbetsgivaren för lön, skatt och personalliggare.">
+                    <SoftInput
+                      inputMode="numeric" autoComplete="off" placeholder="ÅÅÅÅMMDD-XXXX"
+                      value={pnr}
+                      onChange={(e) => { setPnr(e.target.value.replace(/[^\d\-+ ]/g, "")); setPnrError(null); }}
+                    />
+                  </SoftField>
+                  {pnrError && <div className="pt-[10px]"><SoftNotice tone="stop">{pnrError}</SoftNotice></div>}
+                </div>
+              )}
               {card.rows.map((r, i) => (
                 <div key={i} className="flex gap-[10px]">
                   {r.map(([k, label, type, flex]) => (
@@ -529,6 +583,20 @@ export function KontoDetalj({ askedId }: { askedId: string | null }) {
       {/* On your own account only (App Store 5.1.1(v)). Somebody else's is
           deleted from Alla Konton. */}
       {isSelf && <RaderaMittKonto />}
+      {isSelf && <PolicyLink />}
+
+      {/* The person has objected to the statistics and told the operator. */}
+      {counted !== null && !isSelf && (
+        <div className="px-4 pt-[26px]">
+          <div
+            className="flex h-[60px] w-full items-center justify-between rounded-[14px] px-[18px]"
+            style={{ background: C.surface, boxShadow: SHADOW.group }}
+          >
+            <span className="text-[17px] font-bold" style={{ letterSpacing: "-.2px" }}>Räknas i statistiken</span>
+            <Switch label="Räknas i statistiken" checked={counted} disabled={busy} onChange={(v) => void count(v)} />
+          </div>
+        </div>
+      )}
 
       {/* Pausing is the last thing on the screen and nowhere near Spara. It is
           not an edit to this person's details -- it takes every shift they have
