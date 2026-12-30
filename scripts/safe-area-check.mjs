@@ -42,7 +42,7 @@ const ROLES = {
 };
 const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
 const ROUTES = {
-  ut: ["/login/", "/glomt-losenord/", "/aterstall-losenord/", "/onboarding/"],
+  ut: ["/login/", "/glomt-losenord/", "/aterstall-losenord/", "/onboarding/", "/support/"],
   admin: ["/", "/projekt/", "/projekt/ny/", "/pass/", `/pass/ny/?datum=${today}`, "/snabb/", "/kalender/",
     `/dag/?datum=${today}`, `/dag/ny/?datum=${today}`, `/dag/arende/?datum=${today}`, "/konton/", "/konto/",
     "/installningar/", "/foretag/", "/historik/", "/notiser/", "/arbetsdagbok/", "/arbetare/ny/",

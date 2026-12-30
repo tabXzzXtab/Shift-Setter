@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/supabase/auth";
 import { getSupabase } from "@/lib/supabase/client";
+import { isIosApp } from "@/lib/native";
 import {
   automatedWithoutOptIn, elementOf, flush, record, screenOf, setAnalyticsToken,
 } from "@/lib/analytics";
@@ -21,7 +22,7 @@ const px = (v: number) => Math.max(0, Math.min(32767, Math.round(v)));
  * visit to the same screen.
  *
  * Decided once per account: an active account, a person rather than a test
- * browser, and not the operator -- by the flag on their own account row or by
+ * browser, not the iPhone app (isIosApp), and not the operator -- by the flag on their own account row or by
  * standing inside somebody else's tenancy. The database refuses the operator
  * anyway (migration 20260929100000); checking here only saves sending rows
  * that would be refused.
@@ -37,7 +38,7 @@ export function AnalyticsTracker() {
   }, [session]);
 
   useEffect(() => {
-    if (loading || !account?.active || automatedWithoutOptIn()) return;
+    if (loading || !account?.active || isIosApp() || automatedWithoutOptIn()) return;
     let live = true;
     void (async () => {
       try {

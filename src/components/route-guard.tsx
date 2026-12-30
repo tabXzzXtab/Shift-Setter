@@ -59,8 +59,11 @@ const RULES: [prefix: string, roles: Role[]][] = [
  * Korperation's back office, not the product a company's staff install, and
  * App Review reads talk of payment outside in-app purchase as a problem. On
  * the website both stay exactly as they are; in the shell they go home.
+ *
+ * /support is the App Store's support link and nothing in the app shows it
+ * (owner, 2026-12-30).
  */
-const NATIVE_HIDDEN = ["/onboarding", "/super"];
+const NATIVE_HIDDEN = ["/onboarding", "/super", "/support"];
 
 export function hiddenInNative(path: string): boolean {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;

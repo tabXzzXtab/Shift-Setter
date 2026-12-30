@@ -39,7 +39,7 @@ const link = (part) => (p) => p.locator(`a[href*="${part}"]`).first().click({ ti
 
 /** [name, address, what to press once it is there] */
 const PAGES = {
-  ut: [["login", "/login/"], ["glomt", "/glomt-losenord/"], ["aterstall", "/aterstall-losenord/"], ["onboarding", "/onboarding/"]],
+  ut: [["login", "/login/"], ["glomt", "/glomt-losenord/"], ["aterstall", "/aterstall-losenord/"], ["onboarding", "/onboarding/"], ["support", "/support/"]],
   admin: [
     ["hem", "/"], ["meny", "/", press(/^Meny/)], ["profil", "/", press(/^Profil/)],
     ["projekt", "/projekt/"], ["projekt-oppet", "/projekt/", (p) => p.locator("main button[aria-expanded]").first().click()],

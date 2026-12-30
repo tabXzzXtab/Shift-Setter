@@ -30,7 +30,7 @@ Senast uppdaterad: 30 december 2026
 - **Egna ärenden:** Vi sparar titel, beskrivning, tid och vilka du delar ärendet med.
 - **Notiser:** Vi sparar notiserna i appen och en kod för din telefon om du tillåter notiser.
 - **Inloggning:** Vi sparar tid, IP-adress och typ av enhet när du loggar in.
-- **Statistik:** Vi sparar vilka sidor som öppnas, hur länge och var på skärmen någon trycker, tillsammans med roll och företag men utan namn.
+- **Statistik:** Vi sparar vilka sidor som öppnas, hur länge och var på skärmen någon trycker, tillsammans med roll och företag men utan namn, och i iPhone-appen sparas ingen statistik.
 - **Kunder och beställare:** Vi sparar företagsuppgifter, kontaktperson, telefon och e-post för faktura, samt beställarens namn, adress och organisationsnummer.
 
 ## Var uppgifterna kommer ifrån

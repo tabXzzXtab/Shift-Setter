@@ -56,7 +56,7 @@ export function Utgangen({ children }: { children: React.ReactNode }) {
     return () => { live = false; };
   }, [session]);
 
-  if (!expired || path.startsWith("/integritetspolicy")) return <>{children}</>;
+  if (!expired || path.startsWith("/integritetspolicy") || path.startsWith("/support")) return <>{children}</>;
 
   return (
     <div

@@ -17,6 +17,7 @@
  *   deleted  shifts on a deleted project are on no calendar and no day
  *   back     Spara ändringar returns to the page before, with the toast on it,
  *            and to the project's own page when there is none
+ *   iphone   the iPhone app sends no statistics and has no /support
  *   foretag  side padding, and a wide and a tall logo shown whole
  *   settings Inställningar: each Spara is white until its own values change,
  *            orange then, white again when typed back or saved
@@ -104,6 +105,29 @@ const T = {
         await page.goto(BASE + "/");
         check(await page.waitForURL(/\/login/, { timeout: 8000 }).then(() => true, () => false), `${name}: opening it again asks for a login`);
       }
+      await page.context().close();
+    }));
+  },
+
+  /** No statistics from the iPhone app, and /support is the website's alone. Rows are answered here, never written. */
+  async iphone() {
+    await Promise.all([["web", null], ["app", "denied"]].map(async ([name, push]) => {
+      const page = await phone();
+      const rows = [];
+      await page.route("**/rest/v1/analytics_event*", (r) => { rows.push(...r.request().postDataJSON()); return r.fulfill({ status: 201, body: "" }); });
+      await page.addInitScript(() => localStorage.setItem("UrKoll.analytics-test", "1"));
+      if (push) await page.addInitScript(nativeBridge, push);
+      await page.goto(`${BASE}/support/`);
+      const mail = page.getByRole("link", { name: "info@korpera.se" });
+      if (push) check(await page.waitForURL(/\/login/, { timeout: 12000 }).then(() => true, () => false), `${name}: /support goes home`, page.url());
+      else check(await mail.waitFor({ timeout: 8000 }).then(() => true, () => false), `${name}: /support opens signed out`);
+      await login(page, WORKERS[3]);
+      await page.waitForTimeout(1500);
+      await page.getByRole("button", { name: /^Profil/ }).click();
+      await page.waitForTimeout(12000); // a buffer is sent every ten seconds
+      check((await page.locator('a[href*="/support"]').count()) === 0, `${name}: nothing links to /support`);
+      if (push) check(rows.length === 0, `${name}: no statistics are sent`, `(${rows.length} rows)`);
+      else check(rows.some((r) => r.kind === "screen_enter") && rows.some((r) => r.kind === "tap"), `${name}: visits and taps are still sent (${rows.length} rows)`);
       await page.context().close();
     }));
   },

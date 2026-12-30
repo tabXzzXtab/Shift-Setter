@@ -16,6 +16,16 @@ export function isNative(): boolean {
 }
 
 /**
+ * True in the iPhone app only. No statistics are recorded there (owner,
+ * 2026-12-30): Apple wants consent for usage data even when it names nobody,
+ * and the app does not ask. PrivacyInfo.xcprivacy and the App Privacy answers
+ * say so, and have to change first if this does.
+ */
+export function isIosApp(): boolean {
+  return Capacitor.getPlatform() === "ios";
+}
+
+/**
  * Where a new person gets the app, for the text an admin sends with a login.
  *
  * EMPTY UNTIL THE APP IS RELEASED (owner, 2026-12-28): it is only on
